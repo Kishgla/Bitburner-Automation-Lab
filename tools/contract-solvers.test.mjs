@@ -175,6 +175,7 @@ test('a broken description cannot hide another contract beyond the first hop', a
 const type = 'Subarray with Maximum Sum';
 const graphType = 'Proper 2-Coloring of a Graph';
 const pathType = 'Minimum Path Sum in a Triangle';
+const sumType = 'Total Ways to Sum';
 const waysType = 'Total Ways to Sum II';
 const primesType = 'Total Number of Primes';
 const primeRange = [2_656_012, 3_613_683];
@@ -196,6 +197,10 @@ function graph(data) {
 
 function pathContract(data) {
   return { ...known(data, 'path reward'), type: pathType, description: 'Find the minimum path sum.' };
+}
+
+function sumContract(data) {
+  return { ...known(data), type: sumType, description: 'Count distinct sums.', numTriesRemaining: () => 10 };
 }
 
 function waysContract(data) {
@@ -309,9 +314,9 @@ test('normal scan prints every reward and a final count for all 88 eligible cont
 
 test('normal scan groups 88 unresolved contracts by exact type with just one example apiece', async () => {
   const files = Object.fromEntries(Array.from({ length: 86 }, (_, i) => [`square-${i}.cct`, unknown]));
-  const other = { ...unknown, type: 'Total Ways to Sum', data: 8 };
+  const other = { ...unknown, type: 'Find Largest Prime Factor', data: 8 };
   const mock = game({
-    home: { ...files, 'sum.cct': other },
+    home: { ...files, 'factor.cct': other },
     alpha: { 'extra.cct': other },
     beta: { 'ok.cct': waysContract(playerWays) },
   });
@@ -321,7 +326,7 @@ test('normal scan groups 88 unresolved contracts by exact type with just one exa
   const report = mock.output.at(-1);
   assert.match(report, /Solved 1\. Unresolved 88/);
   assert.match(report, /86 × Square Root.*home \/ square-0\.cct/);
-  assert.match(report, /2 × Total Ways to Sum.*home \/ sum\.cct/);
+  assert.match(report, /2 × Find Largest Prime Factor.*home \/ factor\.cct/);
   assert.equal(report.match(/\.cct/g).length, 2);
   assert.doesNotMatch(report, /Input:|First line|123456789|extra\.cct/);
   assert.deepEqual(mock.toasts, []);
@@ -581,6 +586,105 @@ test('invalid Vigenère answers after passing checks skip only the affected file
     await contracts.scanContracts(mock.ns, fixture, undefined, undefined, undefined, solve);
     assert.deepEqual(mock.attempts, [['home', 'later.cct', syscoreCiphertext]]);
     assert.match(mock.output.at(-1), /Invalid Vigenère input or answer/);
+  }
+});
+
+test('Total Ways to Sum routes single targets only by the exact game name', async () => {
+  assert.equal(contracts.SOLVERS[sumType], contracts.totalWaysToSum);
+  for (const [target, expected] of [
+    [1, 0],
+    [2, 1],
+    [4, 4],
+    [5, 6],
+    [55, 451_275],
+  ]) {
+    assert.equal(contracts.totalWaysToSum(target), expected);
+    assert.equal(await contracts.solveContract(sumType, target), expected);
+  }
+  assert.equal(await contracts.solveContract(sumType, 299), 8_620_496_275_465_024);
+  assert.equal(await contracts.solveContract(waysType, 55), null);
+  for (const name of ['TotalWaysToSum', 'Total Ways to Sum I', 'Total Ways to sum']) {
+    assert.equal(contracts.hasGameSolver(name), false);
+    assert.equal(await contracts.solveContract(name, 55), null);
+  }
+});
+
+test('a normal scan submits the Total Ways to Sum answer for 55 once', async () => {
+  const mock = game({ alpha: { 'sum.cct': sumContract(55) } });
+  await contracts.main(mock.ns);
+  assert.deepEqual(mock.attempts, [['alpha', 'sum.cct', 451_275]]);
+  assert.match(mock.output.at(-1), /Solved 1\. Unresolved 0/);
+});
+
+test('detailed sum preview keeps ten tries, then a rejection costs one and the scan continues', async () => {
+  let tries = 10;
+  const rejected = {
+    ...sumContract(55),
+    numTriesRemaining: () => tries,
+    submit() {
+      tries--;
+      return '';
+    },
+  };
+  const mock = game({ alpha: { 'sum.cct': rejected }, beta: { 'later.cct': sumContract(1) } });
+  mock.ns.args = ['--preview', '--details', 'alpha', 'sum.cct'];
+  await contracts.main(mock.ns);
+  assert.deepEqual(mock.attempts, []);
+  assert.equal(tries, 10);
+  assert.match(mock.output[0], /Count distinct sums\./);
+  assert.match(mock.output[0], /Tries remaining: 10.*Candidate: 451275/s);
+
+  mock.ns.args = [];
+  await contracts.main(mock.ns);
+  assert.deepEqual(mock.attempts, [
+    ['alpha', 'sum.cct', 451_275],
+    ['beta', 'later.cct', 0],
+  ]);
+  assert.equal(tries, 9);
+  assert.match(mock.output.at(-1), /rejected.*Tries remaining: 9/s);
+});
+
+function scanWithSum(ns, solve) {
+  return contracts.scanContracts(ns, undefined, undefined, undefined, undefined, undefined, undefined, solve);
+}
+
+test('sum checks run once and malformed or exhausted targets never reach the solver', async (t) => {
+  const invalid = [null, '55', playerWays, -1, 0, 1.5, 300, Number.MAX_SAFE_INTEGER + 1];
+  const files = {};
+  for (const [index, data] of invalid.entries()) {
+    assert.equal(await contracts.solveContract(sumType, data), null);
+    files[index + '.cct'] = sumContract(data);
+  }
+  files['expired.cct'] = { ...sumContract(8), numTriesRemaining: () => 0 };
+  files['two.cct'] = sumContract(2);
+  const mock = game({ home: files, beta: { 'three.cct': sumContract(3) } });
+  const solve = t.mock.fn(contracts.totalWaysToSum);
+  await scanWithSum(mock.ns, solve);
+  const targets = solve.mock.calls.map((call) => call.arguments[0]);
+  assert.deepEqual(targets, [4, 5, 2, 3]);
+  assert.deepEqual(mock.attempts, [
+    ['home', 'two.cct', 1],
+    ['beta', 'three.cct', 2],
+  ]);
+});
+
+test('a failed sum check blocks that type across hosts and leaves Sum II eligible', async (t) => {
+  const mock = game({
+    home: { 'first.cct': sumContract(55) },
+    beta: { 'other.cct': sumContract(2), 'ways.cct': waysContract(playerWays) },
+  });
+  const solve = t.mock.fn(() => 4);
+  await scanWithSum(mock.ns, solve);
+  assert.equal(solve.mock.callCount(), 2);
+  assert.deepEqual(mock.attempts, [['beta', 'ways.cct', 3]]);
+  assert.match(mock.output.at(-1), /2 × Total Ways to Sum .*solver check failed/s);
+});
+
+test('invalid counts after passing sum checks skip only the affected file', async () => {
+  for (const bad of [-1, 0, 1.5, '1', NaN, Number.MAX_SAFE_INTEGER + 1]) {
+    const mock = game({ home: { 'bad.cct': sumContract(55), 'good.cct': sumContract(2) } });
+    await scanWithSum(mock.ns, (target) => (target === 55 ? bad : contracts.totalWaysToSum(target)));
+    assert.deepEqual(mock.attempts, [['home', 'good.cct', 1]]);
   }
 });
 

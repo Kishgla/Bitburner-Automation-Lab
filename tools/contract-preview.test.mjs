@@ -86,6 +86,21 @@ test('a single checker reports all ready contracts across hosts without submitti
   assert.deepEqual(result.lines, ['INFO: 2 solvable contracts.']);
 });
 
+test('full and low-RAM previews count eligible sums without spending tries', async (t) => {
+  const sum = { type: 'Total Ways to Sum', data: 55, numTriesRemaining: () => 10 };
+  const result = await preview(t, {
+    home: {
+      'ready.cct': sum,
+      'invalid.cct': { ...sum, data: [5, [1, 2]] },
+      'expired.cct': { ...sum, numTriesRemaining: () => 0 },
+      'alias.cct': { ...sum, type: 'TotalWaysToSum' },
+    },
+    alpha: { 'zero.cct': { ...sum, data: 1 } },
+  });
+  assert.deepEqual(result.lines, ['INFO: 2 solvable contracts.']);
+  assert.match(result.toasts[0][0], /5 found .*2 ready .*3 unresolved/);
+});
+
 test('full and low-RAM previews count eligible prime ranges without submitting', async (t) => {
   const primes = { ...known, type: 'Total Number of Primes', data: [2_656_012, 3_613_683] };
   const result = await preview(t, {

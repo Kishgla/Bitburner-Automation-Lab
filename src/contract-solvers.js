@@ -15,6 +15,7 @@ export async function main(ns) {
 const SUBARRAY = 'Subarray with Maximum Sum';
 const GRAPH = 'Proper 2-Coloring of a Graph';
 const TRIANGLE = 'Minimum Path Sum in a Triangle';
+const SUM = 'Total Ways to Sum';
 const SUM_II = 'Total Ways to Sum II';
 const PRIMES = 'Total Number of Primes';
 const VIGENERE = 'Encryption II: Vigenère Cipher';
@@ -29,6 +30,7 @@ export const SOLVERS = Object.freeze({
   SubarrayWithMaximumSum: subarrayWithMaximumSum,
   [GRAPH]: proper2ColoringOfAGraph,
   [TRIANGLE]: minimumPathSumInATriangle,
+  [SUM]: totalWaysToSum,
   [SUM_II]: totalWaysToSumII,
   [PRIMES]: totalNumberOfPrimes,
   [VIGENERE]: encryptionIIVigenereCipher,
@@ -104,9 +106,20 @@ function isSumData(data) {
 
 /**
  * @param {unknown} data
- * @param {typeof totalWaysToSumII} solve
+ * @param {typeof totalWaysToSum} solve
  */
 function checkedSumAnswer(data, solve) {
+  // The count for 300 already exceeds Number.MAX_SAFE_INTEGER.
+  if (typeof data !== 'number' || !Number.isInteger(data) || data < 1 || data > 299) return null;
+  const answer = solve(data);
+  return Number.isSafeInteger(answer) && (data === 1 ? answer === 0 : answer > 0) ? answer : null;
+}
+
+/**
+ * @param {unknown} data
+ * @param {typeof totalWaysToSumII} solve
+ */
+function checkedSumIIAnswer(data, solve) {
   if (!isSumData(data)) return null;
   const answer = solve(data);
   return Number.isSafeInteger(answer) && answer >= 0 ? answer : null;
@@ -156,7 +169,7 @@ function isColoring([vertices, edges], answer) {
 
 /**
  * @param {string} type
- * @param {number[] | GraphData | number[][] | SumData | VigenereData} data
+ * @param {number | number[] | GraphData | number[][] | SumData | VigenereData} data
  * @param {Pick<NS, 'print'>} [ns]
  */
 export async function solveContract(type, data, ns) {
@@ -164,7 +177,8 @@ export async function solveContract(type, data, ns) {
   try {
     if (type === GRAPH) return isGraphData(data) ? await SOLVERS[type](data) : null;
     if (type === TRIANGLE) return isTriangleData(data) ? await SOLVERS[type](data) : null;
-    if (type === SUM_II) return checkedSumAnswer(data, SOLVERS[type]);
+    if (type === SUM) return checkedSumAnswer(data, SOLVERS[type]);
+    if (type === SUM_II) return checkedSumIIAnswer(data, SOLVERS[type]);
     if (type === PRIMES) return checkedPrimeAnswer(data, SOLVERS[type]);
     if (type === VIGENERE) return checkedVigenereAnswer(data, SOLVERS[type]);
     return isSubarrayData(data) ? await SOLVERS[type](data) : null;
@@ -211,6 +225,13 @@ function checkGraph(solve) {
 function checkTriangle(solve) {
   if (solve([[2], [3, 4], [6, 5, 1]]) !== 7 || solve([[0]]) !== 0) {
     throw new Error('Triangle solver check failed. No attempt made.');
+  }
+}
+
+/** @param {typeof totalWaysToSum} solve */
+function checkSum(solve) {
+  if (solve(4) !== 4 || solve(5) !== 6) {
+    throw new Error('Total Ways to Sum solver check failed. No attempt made.');
   }
 }
 
@@ -275,9 +296,10 @@ export function* findContracts(ns, hostErrors) {
  * @param {typeof subarrayWithMaximumSum} [solve] Substitute a fixture for local scanner tests.
  * @param {typeof proper2ColoringOfAGraph} [solveGraph] Substitute a graph solver for local scanner tests.
  * @param {typeof minimumPathSumInATriangle} [solveTriangle] Substitute a triangle solver for local scanner tests.
- * @param {typeof totalWaysToSumII} [solveSumII] Substitute a sum solver for local scanner tests.
+ * @param {typeof totalWaysToSumII} [solveSumII] Substitute a Sum II solver for local scanner tests.
  * @param {typeof encryptionIIVigenereCipher} [solveVigenere] Substitute a cipher solver for local scanner tests.
  * @param {typeof totalNumberOfPrimes} [solvePrimes] Substitute a prime counter for local scanner tests.
+ * @param {typeof totalWaysToSum} [solveSum] Substitute a sum solver for local scanner tests.
  */
 export function createAnswerChecker(
   solve = SOLVERS[SUBARRAY],
@@ -286,12 +308,14 @@ export function createAnswerChecker(
   solveSumII = SOLVERS[SUM_II],
   solveVigenere = SOLVERS[VIGENERE],
   solvePrimes = SOLVERS[PRIMES],
+  solveSum = SOLVERS[SUM],
 ) {
   // Only exact game types with a runtime check can spend a try.
   const checks = {
     [SUBARRAY]: () => verifySubarray(solve),
     [GRAPH]: () => checkGraph(solveGraph),
     [TRIANGLE]: () => checkTriangle(solveTriangle),
+    [SUM]: () => checkSum(solveSum),
     [SUM_II]: () => checkSumII(solveSumII),
     [VIGENERE]: () => checkVigenere(solveVigenere),
     [PRIMES]: () => checkPrimes(solvePrimes),
@@ -325,9 +349,10 @@ export function createAnswerChecker(
       if (answer === null) throw new Error('Invalid Vigenère input or answer. No attempt made.');
       return { answer, submit: () => contract.submit?.(answer) };
     }
-    if (contract.type === SUM_II) {
-      const answer = checkedSumAnswer(contract.data, solveSumII);
-      if (answer === null) throw new Error('Invalid Total Ways to Sum II input or answer. No attempt made.');
+    if (type === SUM || type === SUM_II) {
+      const answer =
+        type === SUM ? checkedSumAnswer(contract.data, solveSum) : checkedSumIIAnswer(contract.data, solveSumII);
+      if (answer === null) throw new Error(`Invalid ${type} input or answer. No attempt made.`);
       return { answer, submit: () => contract.submit?.(answer) };
     }
     if (contract.type === GRAPH) {
@@ -730,10 +755,16 @@ export function totalNumberOfPrimes(input) {
   return totalPrimes;
 }
 
-/** TotalWaysToSum
- * 	@param
- * 	@return
+/**
+ * @param {number} target
+ * @returns {number} Distinct sums of at least two positive integers.
  */
+export function totalWaysToSum(target) {
+  // Leaving out the target rules out the single-coin stack.
+  const coins = [];
+  for (let coin = target - 1; coin >= 1; coin--) coins.push(coin);
+  return countCoinStacks(target, coins);
+}
 
 /**
  * @param {SumData} data
@@ -741,6 +772,14 @@ export function totalNumberOfPrimes(input) {
  */
 export function totalWaysToSumII([target, values]) {
   const coins = [...new Set(values)].sort((a, b) => b - a);
+  return countCoinStacks(target, coins);
+}
+
+/**
+ * @param {number} target
+ * @param {number[]} coins Distinct positive denominations, largest first.
+ */
+function countCoinStacks(target, coins) {
   /** @type {Map<string, number>} */
   const counts = new Map();
 
