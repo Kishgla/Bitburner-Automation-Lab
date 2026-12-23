@@ -17,9 +17,13 @@ In bitburner, select "Options > Remote API", enter the port of viteburner displa
 
 ## Hacknet spending
 
-`run hacknet-automator.js` buys one starter node as soon as you can afford it, even if that uses all your cash. After that, it waits until Hacknet has earned back the starter cost and can pay for the next purchase.
+`run hacknet-automator.js` buys one starter node as soon as you can afford it, even if that uses all your cash. After that, it checks once a second and can spend up to 10% of your cash each round. It skips further purchases on hash-producing servers.
 
-Each second, the automator can spend up to 10% of your current cash, capped at Hacknet cash income minus all Hacknet expenses since the last augmentation install. Manual purchases count, and restarting the script keeps the same budget. For example, with $1,500 earned and $1,200 spent, at most $300 is available for reinvestment.
+**Total investment.** The script subtracts Hacknet cash earnings from all Hacknet expenses since the last augmentation install, including the starter and manual purchases. It adds that net investment back to your cash to estimate what you would have without Hacknet. Further purchases must keep net investment within the smaller of 10% of that amount or $1M plus 1% of it. Restarting the script keeps the same budget.
+
+**Which upgrade wins?** The script estimates how much extra cash each level, RAM upgrade, core or new node would earn. The price must fit the budget and cost no more than two hours of extra earnings plus 0.1% of current cash. Among eligible options, it buys the most extra income per dollar and checks again.
+
+For example, a $100,000 upgrade earning an extra $1 per second would earn $7,200 in two hours. With $10M on hand, its price limit is $17,200. A windfall that brings cash to $100M raises that limit to $107,200. If Hacknet has broken even, the upgrade now qualifies and the total net investment limit is $2M.
 
 ## Dynamic hack scheduler
 
