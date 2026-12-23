@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
-stopped_at: Total Ways to Sum passed local tests. Review an edge case with the player and confirm the live result.
-last_updated: "2026-12-23T08:16:11.078Z"
+stopped_at: Hacknet spending passed local simulations. Live confirmation is pending.
+last_updated: "2026-12-23T09:30:45.688Z"
 last_activity: 2026-12-23
-last_activity_desc: Registered and tested Total Ways to Sum with the shared coin counter.
-state_head: 7c014d000568364daec0de1b7f330e541373672a
+last_activity_desc: Scaled Hacknet spending with cash and expected production gains.
+state_head: 06f4e1d5612007bc58f273d4d0bf8c89e8e3cad3
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-23 — Completed quick task 261223-068 to register and test Total Ways to Sum.
+Last activity: 2026-12-23 — Completed quick task 261223-1xv to scale Hacknet spending with cash and production gains.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -63,7 +63,7 @@ See the key decisions in PROJECT.md.
 - `run contract-solvers.js` checks each exact game type before its first attempt and tries each eligible contract once per scan. Network scans continue after errors. Normal output groups unresolved files by type with a count and one example location per type.
 - The scheduler requests a read-only preview on home every ten minutes. It selects the smaller installed scanner, shows one toast and prints a solvable count only when positive. `automate.js` preserves space for it at startup. Use `run contract-solvers.js --preview --details` to see prompts, candidate answers and tries. Append a host and filename to inspect one example.
 - Scheduler v15 prefers `joesguns` and falls back to `n00dles` for XP. Each target requires root access and its current hacking level. Sharing can use all spare RAM if neither qualifies.
-- The player chose one automatic Hacknet starter node. Further purchases use the smaller of 10% of current cash per second and unspent Hacknet cash earnings since the last install. Starter and manual costs count.
+- The player wants Hacknet to accept slow upgrades when their cost is small relative to cash and to leave most contract rewards available. After one automatic starter, the defaults allow two hours of additional earnings plus 0.1% of cash per upgrade. Cap each round at 10% of cash. Cap net investment since install, including starter and manual costs, at the smaller of 10% or $1M plus 1% of estimated cash without Hacknet.
 
 ### Pending Todos
 
@@ -106,6 +106,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 17 | Abbreviate current, target and remaining XP in the BitNode tooltip | 2026-12-22 | 29353d3 | — |
 | 18 | Commit the existing Total Number of Primes solver and scan and preview tests | 2026-12-22 | 6d5b697 | — |
 | 261223-068 | Register and test Total Ways to Sum | 2026-12-23 | 7c014d0 | [261223-068-register-and-test-total-ways-to-sum](./quick/261223-068-register-and-test-total-ways-to-sum/) |
+| 261223-1xv | Scale Hacknet upgrades with available cash | 2026-12-23 | 06f4e1d | [261223-1xv-scale-hacknet-upgrades-with-available-ca](./quick/261223-1xv-scale-hacknet-upgrades-with-available-ca/) |
 
 ## Deferred Items
 
@@ -115,6 +116,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-23 08:16 UTC
-Stopped at: Total Ways to Sum passed local tests. Review an edge case with the player and confirm the live result.
-Resume file: .planning/quick/261223-068-register-and-test-total-ways-to-sum/261223-068-SUMMARY.md
+Last session: 2026-12-23 09:31 UTC
+Stopped at: Hacknet spending passed local simulations. Live confirmation is pending.
+Resume file: .planning/quick/261223-1xv-scale-hacknet-upgrades-with-available-ca/261223-1xv-SUMMARY.md
