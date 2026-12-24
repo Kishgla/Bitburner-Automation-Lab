@@ -8,6 +8,50 @@ path includes TODO.md
 group by heading
 ```
 
+## GitHub branch maintenance
+
+Complete sections 1–3 once. Copy section 4 for each new change. This note is tracked in Git, so checking a box edits the working tree. Use a copy outside the repo for live tracking while switching branches.
+
+### 1. Prepare the move from working to main
+
+- [ ] Pause Viteburner sync before switching branches so earlier scripts do not sync into the game.
+- [ ] Run `git status --short --branch` and save any uncommitted work before starting.
+- [ ] Run `git fetch origin --prune` and `git branch -vv`. Check that `working` includes all commits from `origin/working` and review any unpushed commits.
+- [ ] Review `git log --oneline --left-right main...origin/main`. Identify the local README rename and the remote Vite update.
+- [ ] From `working`, preserve the old local branch with `git branch -m main archive/local-main`. Run `git branch --unset-upstream archive/local-main` to disconnect the backup from `origin/main`.
+- [ ] Create the integration branch from local work with `git switch -c integrate/automation-lab working`.
+- [ ] Review `git ls-files save/` before pushing. Decide whether the compressed game save belongs on `main`. Removing it from the latest version still leaves it in earlier commits.
+
+### 2. Integrate Automation Lab through a pull request
+
+- [ ] Run `git merge --no-commit origin/main` on `integrate/automation-lab`. Check `git status` for conflicts.
+- [ ] Resolve `vite.config.ts`. Preserve the Viteburner import fix and download exclusions. Check the JS/TS watch pattern against `tools/vite-config.test.mjs` before accepting JSX/TSX support.
+- [ ] Stage the resolved files, review `git diff --cached` and finish the merge with `git commit`.
+- [ ] Run `node --test tools/*.test.mjs` and `npm run validate`. Compare validation findings with the existing baseline and fix any regressions.
+- [ ] Resume Viteburner on the integrated version, check script sync in Bitburner and record what worked in-game.
+- [ ] Review `git diff --stat origin/main...HEAD` and push with `git push -u origin integrate/automation-lab`.
+- [ ] Open a pull request in `Kishgla/Bitburner-Automation-Lab` with base `main` and compare `integrate/automation-lab`. Include test results and review **Files changed**.
+- [ ] Choose **Create a merge commit** on GitHub to preserve the individual commits referenced by GSD.
+
+### 3. Verify main and retire the old branches
+
+- [ ] After GitHub shows **Merged**, pause sync, check for a clean working tree, run `git fetch origin` and create the new local `main` with `git switch --track origin/main`.
+- [ ] Confirm `git branch -a --merged main` lists `working`, `origin/working` and `integrate/automation-lab`. Stop if any branch has unmerged work.
+- [ ] Rerun the tests on `main`, resume sync and verify the game loads the expected scripts.
+- [ ] Retire the merged `working` and integration branches on GitHub. Run `git fetch --prune` and `git branch -d working integrate/automation-lab`. Keep `archive/local-main` for reference.
+- [ ] Review GitHub protection for `main`. If available, require a pull request with zero required approvals for solo work, block force pushes and prevent deletion.
+- [ ] Decide which automated checks to require once they pass reliably on `main`.
+
+### 4. Repeat for each new change
+
+- [ ] Start with a clean working tree. Pause sync if needed, then run `git switch main` and `git pull --ff-only`.
+- [ ] Create one branch per task with `git switch -c <branch>`. Choose a descriptive name such as `docs/branch-workflow` for the proposed `AGENTS.md` update.
+- [ ] Use the appropriate GSD workflow, commit related edits together and review `git log main..HEAD --oneline` and `git diff main...HEAD`.
+- [ ] Run the relevant local checks. For gameplay changes, verify the behavior separately in Bitburner.
+- [ ] Run `git push -u origin <branch>`. Open a pull request into `main` with the purpose, changes and verification results.
+- [ ] Review the diff and checks, merge with **Create a merge commit**, then delete the merged branch on GitHub.
+- [ ] Return to `main` with `git switch main`, run `git pull --ff-only` and `git fetch --prune`, then remove the local branch with `git branch -d <branch>`.
+
 ## Dynamic hack scheduler update - In progress
 
 ### 1. Fix and standardize worker scripts - Implementation complete
