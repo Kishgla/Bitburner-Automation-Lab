@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { main } from '../src/darknet-agent.js';
+import { main as runField } from '../src/darknet-field.js';
 
 const script = 'darknet-agent.js';
+const field = 'darknet-field.js';
 const program = 'DarkscapeNavigator.exe';
 const inventory = 'darknet/inventory.json';
 const folder = 'darknet/files/';
 const path = (name) => name.replace(/^\//, '');
 
 function fixture(t, capacity = 50) {
-  const home = new Map([[program, '']]);
+  const home = new Map([
+    [program, ''],
+    [field, ''],
+  ]);
   const queue = [];
   const port = {
     isEmpty: () => !queue.length,
@@ -24,11 +29,11 @@ function fixture(t, capacity = 50) {
   };
   const processes = {
     home: [{ filename: script, args: [], pid: 1 }],
-    darkweb: [{ filename: script, args: [999], pid: 2 }],
+    darkweb: [{ filename: field, args: [999], pid: 2 }],
   };
   const scp = t.mock.fn(() => true);
   const exec = t.mock.fn((filename, host, options, ...args) => {
-    processes[host] = [{ filename, args, pid: 2 }];
+    processes[host].push({ filename, args, pid: 2 });
     return 2;
   });
   function instance(host, disk, pid) {
@@ -37,8 +42,13 @@ function fixture(t, capacity = 50) {
       port,
       scp,
       exec,
-      getScriptName: () => script,
-      getHostname: () => host,
+      self: () => ({ server: host, filename: host === 'home' ? script : field }),
+      kill: t.mock.fn((target) => {
+        const index = processes[host].findIndex((proc) => proc.pid === target);
+        if (index === -1) return false;
+        processes[host].splice(index, 1);
+        return true;
+      }),
       ps: (target = host) => processes[target] ?? [],
       dnet: {
         probe: () => (host === 'home' ? ['darkweb'] : []),
@@ -60,11 +70,13 @@ function fixture(t, capacity = 50) {
   }
   async function run(ns, ticks = 1, onTick = () => {}) {
     const stop = new Error('end simulation');
-    ns.sleep = async () => {
+    ns.sleep = async (ms) => {
+      assert.equal(ms, ns === manager ? 1000 : 5000);
       onTick();
       if (--ticks === 0) throw stop;
     };
-    await assert.rejects(main(ns), (error) => error === stop);
+    const entry = ns === manager ? main : runField;
+    await assert.rejects(entry(ns), (error) => error === stop);
   }
   const manager = instance('home', home, 1);
   const worker = (host, disk) => instance(host, disk, host === 'darkweb' ? 2 : 3);
@@ -96,9 +108,64 @@ test('home stays active after launching darkweb and a second manager exits witho
   manager.ls = () => assert.fail('duplicate manager checked for a program');
   await main({ ...manager, pid: 9, sleep: () => assert.fail('duplicate manager stayed active') });
   assert.equal(manager.scp.mock.callCount(), 1);
-  assert.deepEqual(manager.scp.mock.calls[0].arguments.slice(0, 2), [script, 'darkweb']);
+  assert.deepEqual(manager.scp.mock.calls[0].arguments, [field, 'darkweb']);
   assert.equal(manager.exec.mock.callCount(), 1);
-  assert.deepEqual(manager.exec.mock.calls[0].arguments.slice(0, 2), [script, 'darkweb']);
+  assert.deepEqual(manager.exec.mock.calls[0].arguments, [
+    field,
+    'darkweb',
+    { threads: 1, preventDuplicates: true },
+    5,
+  ]);
+});
+
+test('each entry point exits on the wrong host before accessing game files', async (t) => {
+  for (const [entry, server] of [
+    [main, 'darkweb'],
+    [runField, 'home'],
+  ]) {
+    const ns = { self: () => ({ server }), tprint: t.mock.fn() };
+    await entry(ns);
+    assert.match(ns.tprint.mock.calls[0].arguments[0], /darknet-agent\.js.*home/);
+  }
+});
+
+test('a version 5 field worker replaces version 4 and sends its first report to home', async (t) => {
+  const { manager, worker, processes, run, entries } = fixture(t);
+  processes.darkweb = [
+    { filename: script, args: [4], pid: 7 },
+    { filename: 'other.js', args: [], pid: 8 },
+  ];
+  await run(manager);
+  assert.equal(manager.exec.mock.callCount(), 1);
+  const remote = worker('darkweb', new Map([['notes.txt', 'saved']]));
+  await run(remote);
+  assert.deepEqual(
+    remote.kill.mock.calls.map((call) => call.arguments),
+    [[7]],
+  );
+  assert.deepEqual(
+    processes.darkweb.map(({ filename }) => filename),
+    ['other.js', field],
+  );
+  await run(manager);
+  assert.equal(manager.exec.mock.callCount(), 1);
+  assert.equal(entries()[0].name, 'notes.txt');
+});
+
+test('home keeps collecting when the field file is missing or deployment fails', async (t) => {
+  for (const failure of ['missing', 'copy', 'launch']) {
+    const { home, manager, worker, processes, run, entries } = fixture(t);
+    processes.darkweb = [{ filename: script, args: [4], pid: 7 }];
+    if (failure === 'missing') home.delete(field);
+    if (failure === 'copy') manager.scp.mock.mockImplementation(() => false);
+    if (failure === 'launch') manager.exec.mock.mockImplementation(() => 0);
+    await run(worker('beta', new Map([['notes.txt', 'saved']])));
+    await run(manager);
+    assert.equal(manager.exec.mock.callCount(), failure === 'launch' ? 1 : 0);
+    assert.equal(processes.darkweb[0].pid, 7);
+    assert.ok(manager.tprint.mock.calls.some((call) => call.arguments[0].includes('still collect')));
+    assert.equal(entries()[0].host, 'beta');
+  }
 });
 
 test('home numbers conflicts, reuses exact copies and preserves each source across restarts', async (t) => {
@@ -127,7 +194,7 @@ test('home numbers conflicts, reuses exact copies and preserves each source acro
   assert.equal(home.get(folder + 'notes.txt'), 'alpha');
   assert.equal(home.get(folder + 'notes-1.txt'), 'ALPHA');
   assert.equal(home.has(folder + 'notes-2.txt'), false);
-  for (const call of manager.scp.mock.calls) assert.equal(call.arguments[0], script);
+  assert.equal(manager.scp.mock.callCount(), 0);
 });
 
 test('home checks suffixes beyond gaps and treats existing empty files as occupied', async (t) => {
@@ -279,13 +346,13 @@ test('home leaves unrelated port data and a damaged inventory untouched', async 
   await run(manager);
   assert.equal(queue.length, 2);
   assert.equal(queue.shift(), 'other script');
-  assert.deepEqual([...home.keys()], [program]);
+  assert.deepEqual([...home.keys()], [program, field]);
   for (const data of ['{broken', '{"format":"darknet-inventory-v1","entries":[null]}']) {
     home.set(inventory, data);
     await run(manager);
     assert.equal(queue.length, 1);
     assert.equal(home.get(inventory), data);
-    assert.deepEqual([...home.keys()], [program, inventory]);
+    assert.deepEqual([...home.keys()], [program, field, inventory]);
   }
   home.delete(inventory);
   await run(manager);

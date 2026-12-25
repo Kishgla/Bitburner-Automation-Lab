@@ -2,7 +2,15 @@
 
 The game requires `DarkscapeNavigator.exe` on `home` to unlock the darknet API. Until you buy it through the TOR router, `run automate.js` skips the locked service and a direct launch on home prints an unlock hint and exits. Neither script makes the purchase. After buying it, rerun the launcher or start the agent directly.
 
-Run `run darknet-agent.js` on `home`. The [agent](../src/darknet-agent.js) starts a worker on `darkweb` if needed and stays on `home` to collect reports. A second home launch reports the manager's PID and exits. If `darkweb` is unavailable at startup, the manager can still collect reports from existing workers.
+Sync both scripts to `home`. Use `run darknet-agent.js` on `home` or start it through `run automate.js`. The [home manager](../src/darknet-agent.js) starts [darknet-field.js](../src/darknet-field.js) on `darkweb` if needed and stays on home to collect reports. Each worker needs only the field script and passes its version to the next worker. A second home launch reports the manager's PID and exits.
+
+## RAM and upgrades
+
+Before syncing the split, record the original script's RAM with `mem darknet-agent.js`. After syncing, run `mem darknet-agent.js` and `mem darknet-field.js` on home. Compare each figure separately with the original. Only the manager runs on home.
+
+Stop the old manager on home and run `run darknet-agent.js` again. The version 5 field worker replaces a running version 4 `darknet-agent.js` on a remote host after the new worker starts. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
+
+If a remote host lacks RAM for both versions, stop just the old worker on that host to free space. For `darkweb`, restart the home manager to retry the launch. Other reachable hosts get another chance on the next five-second neighbor scan. If the field script is missing, sync it to home and restart the manager. Home can still collect reports from existing workers when startup fails.
 
 ## Cache rewards
 

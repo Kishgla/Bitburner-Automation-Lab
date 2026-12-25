@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { main } from '../src/darknet-agent.js';
+import { main } from '../src/darknet-field.js';
 
 const mapFile = 'darknet-map.txt';
-const script = 'darknet-agent.js';
+const script = 'darknet-field.js';
 const path = (name) => name.replace(/^\//, '');
 
 function fixture(t, entries) {
@@ -15,9 +15,7 @@ function fixture(t, entries) {
   t.mock.method(Date, 'now', () => now);
   const ns = {
     pid: 1,
-    getHostname: () => 'darkweb',
-    getScriptName: () => script,
-    getRunningScript: () => ({ filename: script }),
+    self: () => ({ server: 'darkweb', filename: script }),
     ps: () => [],
     dnet: {
       probe: () => ['neighbor'],
@@ -57,6 +55,7 @@ function fixture(t, entries) {
   async function run(ticks = 1, onTick = () => {}) {
     const stop = new Error('end of simulation');
     ns.sleep = async (ms) => {
+      assert.equal(ms, 5000);
       now += ms;
       onTick();
       if (--ticks === 0) throw stop;
@@ -132,6 +131,32 @@ test('prints and toasts each cache reward once and leaves ordinary files untouch
   assert.equal(ns.exec.mock.callCount(), 2);
   assert.equal(ns.scp.mock.callCount(), 2);
   for (const call of ns.scp.mock.calls) assert.deepEqual(call.arguments.slice(0, 2), [script, 'neighbor']);
+  for (const call of ns.exec.mock.calls) {
+    assert.deepEqual(call.arguments, [script, 'neighbor', { threads: 1, preventDuplicates: true }, 5]);
+  }
+});
+
+test('field leaves a current or newer worker in place on this host and its neighbors', async (t) => {
+  for (const version of [5, 6]) {
+    const { ns, run } = fixture(t, []);
+    const existing = { filename: script, pid: 7, args: [version] };
+    ns.ps = () => [existing];
+    await main(ns);
+    assert.equal(ns.write.mock.callCount(), 0);
+    ns.ps = (host) => (host === 'neighbor' ? [existing] : []);
+    await run();
+    assert.equal(ns.scp.mock.callCount(), 0);
+    assert.equal(ns.exec.mock.callCount(), 0);
+  }
+});
+
+test('field upgrades older neighbors and continues scanning after a failed launch', async (t) => {
+  const { ns, run, logs } = fixture(t, []);
+  ns.ps = (host) => (host === 'neighbor' ? [{ filename: 'darknet-agent.js', pid: 7, args: [4] }] : []);
+  ns.exec.mock.mockImplementationOnce(() => 0);
+  await run(2);
+  assert.equal(ns.exec.mock.callCount(), 2);
+  assert.ok(logs.some((line) => line.includes('Failed to execute')));
 });
 
 test('old cache records are claimed and failed attempts never produce success notifications', async (t) => {
