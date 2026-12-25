@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
-stopped_at: Hacknet spending passed local simulations. Live confirmation is pending.
-last_updated: "2026-12-24T02:43:11.193Z"
-last_activity: 2026-12-23
-last_activity_desc: Scaled Hacknet spending with cash and expected production gains.
-state_head: 9e49652fc4b3a2da6538dc44b89c42482466c890
+stopped_at: Darknet home and field scripts passed local simulations. Live RAM and upgrade checks are pending.
+last_updated: "2026-12-25T19:40:23.757Z"
+last_activity: 2026-12-25
+last_activity_desc: Split the darknet home manager and field worker to reduce RAM.
+state_head: 443b089330578677f56aadaf0c843cd358854a90
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-23 — Completed quick task 261223-1xv to scale Hacknet spending with cash and production gains.
+Last activity: 2026-12-25 — Completed quick task 261225-fza to split the darknet home manager and field worker.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -65,6 +65,8 @@ See the key decisions in PROJECT.md.
 - Scheduler v15 prefers `joesguns` and falls back to `n00dles` for XP. Each target requires root access and its current hacking level. Sharing can use all spare RAM if neither qualifies.
 - The player wants Hacknet to accept slow upgrades when their cost is small relative to cash and to leave most contract rewards available. After one automatic starter, the defaults allow two hours of additional earnings plus 0.1% of cash per upgrade. Cap each round at 10% of cash. Cap net investment since install, including starter and manual costs, at the smaller of 10% or $1M plus 1% of estimated cash without Hacknet.
 
+- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 5. The player described rumors and acknowledgments but has yet to settle batching and lost acknowledgments. Resume that exercise with the player's own trace before writing new coordination logic.
+
 ### Pending Todos
 
 None yet.
@@ -81,7 +83,7 @@ The player explained how the keyword repeats and the alphabet wraps after Z. The
 
 The player chose coins from 1 through n − 1 for Total Ways to Sum and traced all six stacks for 5, placing equal or smaller coins on top. Both sum solvers share the counter at the player's suggestion. For 55 the simulated scan submitted `451275` once and the preview kept ten tries. The player's explanation of an edge case, live preview and in-game acceptance are pending.
 
-Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hacknet spending limits and the darknet startup checks remains pending.
+Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hacknet spending limits and the darknet startup checks remains pending. Check RAM on both darknet scripts and verify the upgrade and inventory reports in game.
 
 ### Quick Tasks Completed
 
@@ -108,6 +110,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 261223-068 | Register and test Total Ways to Sum | 2026-12-23 | 7c014d0 | [261223-068-register-and-test-total-ways-to-sum](./quick/261223-068-register-and-test-total-ways-to-sum/) |
 | 261223-1xv | Scale Hacknet upgrades with available cash | 2026-12-23 | 06f4e1d | [261223-1xv-scale-hacknet-upgrades-with-available-ca](./quick/261223-1xv-scale-hacknet-upgrades-with-available-ca/) |
 | 21 | Add Obsidian tasks for the GitHub branch migration and recurring pull request workflow | 2026-12-23 | 9e49652 | — |
+| 261225-fza | Split the darknet home manager and field worker to reduce RAM | 2026-12-25 | 443b089 | [261225-fza-split-darknet-home-and-field-agents-to-r](./quick/261225-fza-split-darknet-home-and-field-agents-to-r/) |
 
 ## Deferred Items
 
@@ -117,6 +120,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-23 09:31 UTC
-Stopped at: Hacknet spending passed local simulations. Live confirmation is pending.
-Resume file: .planning/quick/261223-1xv-scale-hacknet-upgrades-with-available-ca/261223-1xv-SUMMARY.md
+Last session: 2026-12-25 19:40 UTC
+Stopped at: Darknet home and field scripts passed local simulations. Live RAM and upgrade checks are pending.
+Resume file: .planning/quick/261225-fza-split-darknet-home-and-field-agents-to-r/261225-fza-SUMMARY.md
