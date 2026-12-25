@@ -152,6 +152,20 @@ test('a version 5 field worker replaces version 4 and sends its first report to 
   assert.equal(entries()[0].name, 'notes.txt');
 });
 
+test('field detects a legacy worker that returns after the upgrade', async (t) => {
+  const { worker, processes, run } = fixture(t);
+  const remote = worker('darkweb', new Map());
+  processes.darkweb = [{ filename: field, args: [5], pid: remote.pid }];
+  let scans = 0;
+  await run(remote, 2, () => {
+    if (++scans === 1) processes.darkweb.push({ filename: script, args: [4], pid: 7 });
+  });
+  assert.equal(remote.kill.mock.callCount(), 1);
+  assert.deepEqual(remote.kill.mock.calls[0].arguments, [7]);
+  assert.equal(processes.darkweb.length, 1);
+  assert.equal(processes.darkweb[0].pid, remote.pid);
+});
+
 test('home keeps collecting when the field file is missing or deployment fails', async (t) => {
   for (const failure of ['missing', 'copy', 'launch']) {
     const { home, manager, worker, processes, run, entries } = fixture(t);

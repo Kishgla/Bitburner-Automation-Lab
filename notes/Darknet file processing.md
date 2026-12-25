@@ -8,7 +8,9 @@ Sync both scripts to `home`. Use `run darknet-agent.js` on `home` or start it th
 
 Before syncing the split, record the original script's RAM with `mem darknet-agent.js`. After syncing, run `mem darknet-agent.js` and `mem darknet-field.js` on home. Compare each figure separately with the original. Only the manager runs on home.
 
-Stop the old manager on home and run `run darknet-agent.js` again. The version 5 field worker replaces a running version 4 `darknet-agent.js` on a remote host after the new worker starts. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
+The local Netscript declarations put the savings at 3.65 GB on home and 0.05 GB per field worker. Most savings are on home because the worker still needs the [2 GB cache API](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/ScriptEditor/NetscriptDefinitions.d.ts#L4878-L4887) and the other field APIs. The field worker saves 0.05 GB by getting its host from `ns.self().server`.
+
+Stop the old manager on home and run `run darknet-agent.js` again. The version 5 field worker replaces a running version 4 `darknet-agent.js` on a remote host after the new worker starts. Each scan also checks for an older worker that a version 4 neighbor may have restarted. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
 
 If a remote host lacks RAM for both versions, stop just the old worker on that host to free space. For `darkweb`, restart the home manager to retry the launch. Other reachable hosts get another chance on the next five-second neighbor scan. If the field script is missing, sync it to home and restart the manager. Home can still collect reports from existing workers when startup fails.
 
@@ -17,8 +19,6 @@ If a remote host lacks RAM for both versions, stop just the old worker on that h
 Workers automatically open every `.cache` and `.d.cache` they find. [Opening consumes the cache](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/NetscriptFunctions/Darknet.ts#L286-L300) and [reduces karma](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/DarkNet/effects/cacheFiles.ts#L657-L727). Each success prints the filename, host, reward message and karma change to the terminal and shows the same message in a five-second toast. The worker suppresses the game's default toast. A failed attempt produces a log warning and the worker retries if the cache is still present.
 
 Look for status `opened` in the local map or home inventory. The `receipt` contains `openedAt` and the game's reward details, including `message`, `karmaLoss` and any generated file paths. The worker can resend a saved receipt after the cache has disappeared without repeating either notification. Newly generated readable files enter the ordinary scan on the next pass.
-
-When upgrading, restart the previous home manager to load the new code. The cache API adds [2 GB of script RAM](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/ScriptEditor/NetscriptDefinitions.d.ts#L4878-L4887). If the old and new workers cannot fit at the same time, stop the old worker before relaunching.
 
 ## Home inventory
 

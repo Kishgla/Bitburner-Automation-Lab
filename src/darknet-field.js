@@ -318,15 +318,15 @@ export async function main(ns) {
     return;
   }
 
-  // Only retire older workers once their replacement is running.
-  const others = ns.ps(hostname).filter((proc) => proc.pid !== ns.pid && isWorker(proc));
-  if (!others.every((proc) => Number(proc.args[0] ?? 0) < FIELD_VERSION)) return;
-  for (const proc of others) {
-    if (!ns.kill(proc.pid)) return;
-  }
-
   const updateMap = createMapUpdater(ns, hostname);
   while (true) {
+    // A v4 neighbor only knows the old filename and can relaunch it after this host upgrades.
+    const others = ns.ps(hostname).filter((proc) => proc.pid !== ns.pid && isWorker(proc));
+    if (!others.every((proc) => Number(proc.args[0] ?? 0) < FIELD_VERSION)) return;
+    for (const proc of others) {
+      if (!ns.kill(proc.pid)) return;
+    }
+
     // check neighboring nodes for potential new connections
     const neighbors = ns.dnet.probe();
 
