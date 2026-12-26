@@ -18,6 +18,7 @@ const TRIANGLE = 'Minimum Path Sum in a Triangle';
 const SUM = 'Total Ways to Sum';
 const SUM_II = 'Total Ways to Sum II';
 const PRIMES = 'Total Number of Primes';
+const TRADER_I = 'Algorithmic Stock Trader I';
 const VIGENERE = 'Encryption II: Vigenère Cipher';
 
 /** @typedef {[number, [number, number][]]} GraphData */
@@ -33,6 +34,7 @@ export const SOLVERS = Object.freeze({
   [SUM]: totalWaysToSum,
   [SUM_II]: totalWaysToSumII,
   [PRIMES]: totalNumberOfPrimes,
+  [TRADER_I]: algorithmicStockTraderI,
   [VIGENERE]: encryptionIIVigenereCipher,
 });
 
@@ -138,6 +140,16 @@ function checkedPrimeAnswer(data, solve) {
   return Number.isSafeInteger(answer) && answer >= 0 && answer <= end - start + 1 ? answer : null;
 }
 
+/**
+ * @param {unknown} data
+ * @param {typeof algorithmicStockTraderI} solve
+ */
+function checkedTraderIAnswer(data, solve) {
+  if (!isSubarrayData(data) || data.some((price) => price < 0)) return null;
+  const answer = solve(data);
+  return Number.isSafeInteger(answer) && answer >= 0 ? answer : null;
+}
+
 /** @param {unknown} value @returns {value is string} */
 function isUppercaseWord(value) {
   return typeof value === 'string' && /^[A-Z]+$/.test(value);
@@ -180,6 +192,7 @@ export async function solveContract(type, data, ns) {
     if (type === SUM) return checkedSumAnswer(data, SOLVERS[type]);
     if (type === SUM_II) return checkedSumIIAnswer(data, SOLVERS[type]);
     if (type === PRIMES) return checkedPrimeAnswer(data, SOLVERS[type]);
+    if (type === TRADER_I) return checkedTraderIAnswer(data, SOLVERS[type]);
     if (type === VIGENERE) return checkedVigenereAnswer(data, SOLVERS[type]);
     return isSubarrayData(data) ? await SOLVERS[type](data) : null;
   } catch (err) {
@@ -249,6 +262,13 @@ function checkPrimes(solve) {
   }
 }
 
+/** @param {typeof algorithmicStockTraderI} solve */
+function checkTraderI(solve) {
+  if (solve([2, 6, 4, 10]) !== 8 || solve([10, 8, 5, 2]) !== 0) {
+    throw new Error('Algorithmic Stock Trader I solver check failed. No attempt made.');
+  }
+}
+
 /** @param {typeof encryptionIIVigenereCipher} solve */
 function checkVigenere(solve) {
   if (solve(['R', 'K']) !== 'B' || solve(['DASHBOARD', 'LINUX']) !== 'OIFBYZIEX') {
@@ -300,6 +320,7 @@ export function* findContracts(ns, hostErrors) {
  * @param {typeof encryptionIIVigenereCipher} [solveVigenere] Substitute a cipher solver for local scanner tests.
  * @param {typeof totalNumberOfPrimes} [solvePrimes] Substitute a prime counter for local scanner tests.
  * @param {typeof totalWaysToSum} [solveSum] Substitute a sum solver for local scanner tests.
+ * @param {typeof algorithmicStockTraderI} [solveTraderI] Substitute a Trader I solver for local scanner tests.
  */
 export function createAnswerChecker(
   solve = SOLVERS[SUBARRAY],
@@ -309,6 +330,7 @@ export function createAnswerChecker(
   solveVigenere = SOLVERS[VIGENERE],
   solvePrimes = SOLVERS[PRIMES],
   solveSum = SOLVERS[SUM],
+  solveTraderI = SOLVERS[TRADER_I],
 ) {
   // Only exact game types with a runtime check can spend a try.
   const checks = {
@@ -319,6 +341,7 @@ export function createAnswerChecker(
     [SUM_II]: () => checkSumII(solveSumII),
     [VIGENERE]: () => checkVigenere(solveVigenere),
     [PRIMES]: () => checkPrimes(solvePrimes),
+    [TRADER_I]: () => checkTraderI(solveTraderI),
   };
   /** @type {Map<string, Error | null>} */
   const checkResults = new Map();
@@ -339,6 +362,11 @@ export function createAnswerChecker(
     const failure = checkResults.get(type);
     if (failure) throw failure;
 
+    if (contract.type === TRADER_I) {
+      const answer = checkedTraderIAnswer(contract.data, solveTraderI);
+      if (answer === null) throw new Error('Invalid Algorithmic Stock Trader I input or answer. No attempt made.');
+      return { answer, submit: () => contract.submit?.(answer) };
+    }
     if (contract.type === PRIMES) {
       const answer = checkedPrimeAnswer(contract.data, solvePrimes);
       if (answer === null) throw new Error('Invalid Total Number of Primes input or answer. No attempt made.');
@@ -503,10 +531,20 @@ function describeContract(contract, tries) {
   }
 }
 
-/** AlgorithmicStockTraderI
- * 	@param
- * 	@return
+/**
+ * @param {number[]} prices Daily prices in chronological order.
+ * @returns {number} Maximum profit from at most one trade.
  */
+export function algorithmicStockTraderI(prices) {
+  let maxProfit = 0;
+  for (let buy = 0; buy < prices.length; buy++) {
+    for (let sell = prices.length - 1; sell > buy; sell--) {
+      const profit = prices[sell] - prices[buy];
+      if (profit > maxProfit) maxProfit = profit;
+    }
+  }
+  return maxProfit;
+}
 
 /** AlgorithmicStockTraderII
  * 	@param

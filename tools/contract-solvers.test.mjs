@@ -186,6 +186,16 @@ const syscoreFile = 'contract-e7uk9H.cct';
 const playerWays = [12, [3, 4, 5]];
 const sigmaWays = [198, [3, 4, 5, 6, 10, 11, 14, 15, 16, 17, 18]];
 const playerPath = [[6], [4, 6], [6, 2, 3], [4, 9, 4, 5]];
+const traderType = 'Algorithmic Stock Trader I';
+const traderFile = 'contract-C8LUuo.cct';
+const zer0Prices = [
+  116, 171, 104, 177, 141, 21, 181, 198, 109, 75, 96, 126, 116, 167, 134, 116, 21, 57, 40, 108, 113, 25, 183, 166, 99,
+  156, 67, 70, 24, 36, 125, 72, 170, 152, 41, 102, 131, 146, 92, 98, 9, 78, 115, 24,
+];
+
+function traderContract(data) {
+  return { ...known(data), type: traderType, description: 'Find the maximum profit.', numTriesRemaining: () => 5 };
+}
 
 function known(data, reward = 'cash') {
   return { ...unknown, type, data, submit: () => reward };
@@ -586,6 +596,127 @@ test('invalid Vigenère answers after passing checks skip only the affected file
     await contracts.scanContracts(mock.ns, fixture, undefined, undefined, undefined, solve);
     assert.deepEqual(mock.attempts, [['home', 'later.cct', syscoreCiphertext]]);
     assert.match(mock.output.at(-1), /Invalid Vigenère input or answer/);
+  }
+});
+
+test('a normal scan submits the zer0 Trader I answer once', async () => {
+  const mock = game({ zer0: { [traderFile]: traderContract(zer0Prices) } });
+  mock.ns.scan = (host) => (host === 'home' ? ['zer0'] : ['home']);
+  await contracts.main(mock.ns);
+  assert.deepEqual(mock.attempts, [['zer0', traderFile, 177]]);
+  assert.match(mock.output.at(-1), /Solved 1\. Unresolved 0/);
+  assert.doesNotMatch(mock.output.join('\n'), /Find the maximum profit|116,\s*171/);
+});
+
+test('Trader I preserves prices and routes only the exact game type', async () => {
+  assert.equal(contracts.SOLVERS[traderType], contracts.algorithmicStockTraderI);
+  for (const [prices, expected] of [
+    [zer0Prices, 177],
+    [[116, 171, 104, 177, 141, 21], 73],
+    [[10, 2, 1, 8], 7],
+    [[2, 6, 4, 10], 8],
+    [[10, 8, 5, 2], 0],
+    [[5, 5, 5], 0],
+    [[3], 0],
+    [[4, 0, 4, 0], 4],
+  ]) {
+    const original = [...prices];
+    assert.equal(contracts.algorithmicStockTraderI(prices), expected);
+    assert.equal(await contracts.solveContract(traderType, prices), expected);
+    assert.deepEqual(prices, original);
+  }
+  for (const name of [
+    'AlgorithmicStockTraderI',
+    'Algorithmic Stock Trader 1',
+    traderType + ' ',
+    'Algorithmic Stock Trader II',
+    'Algorithmic Stock Trader III',
+    'Algorithmic Stock Trader IV',
+  ]) {
+    assert.equal(contracts.hasGameSolver(name), false);
+    assert.equal(await contracts.solveContract(name, zer0Prices), null);
+  }
+});
+
+test('targeted Trader I preview preserves five tries and a rejection costs one before scanning continues', async () => {
+  let tries = 5;
+  const rejected = {
+    ...traderContract(zer0Prices),
+    numTriesRemaining: () => tries,
+    submit() {
+      tries--;
+      return '';
+    },
+  };
+  const mock = game({ zer0: { [traderFile]: rejected }, beta: { 'later.cct': traderContract([6, 5]) } });
+  mock.ns.scan = (host) => (host === 'home' ? ['zer0', 'beta'] : ['home']);
+  mock.ns.args = ['--preview', '--details', 'zer0', traderFile];
+  await contracts.main(mock.ns);
+  assert.deepEqual(mock.reads, [['zer0', traderFile]]);
+  assert.deepEqual(mock.attempts, []);
+  assert.equal(tries, 5);
+  assert.match(mock.output[0], /Tries remaining: 5.*Find the maximum profit\..*Candidate: 177/s);
+
+  mock.ns.args = [];
+  await contracts.main(mock.ns);
+  assert.deepEqual(mock.attempts, [
+    ['zer0', traderFile, 177],
+    ['beta', 'later.cct', 0],
+  ]);
+  assert.equal(tries, 4);
+  assert.match(mock.output.at(-1), /rejected.*Tries remaining: 4/s);
+});
+
+function scanWithTrader(ns, solve) {
+  const earlierSolvers = Array(7).fill(undefined);
+  return contracts.scanContracts(ns, ...earlierSolvers, solve);
+}
+
+test('Trader I checks run once across hosts and exclude invalid or exhausted files', async (t) => {
+  const files = {};
+  for (const [index, data] of [null, 5, [], [-1], [1.5], ['1'], [NaN], [2 ** 53], [5, -1]].entries()) {
+    assert.equal(await contracts.solveContract(traderType, data), null);
+    files[index + '.cct'] = traderContract(data);
+  }
+  files['expired.cct'] = { ...traderContract([4]), numTriesRemaining: () => 0 };
+  files['ready.cct'] = traderContract([0, 5]);
+  const mock = game({ home: files, beta: { 'zero.cct': traderContract([7]) } });
+  const solve = t.mock.fn(contracts.algorithmicStockTraderI);
+  await scanWithTrader(mock.ns, solve);
+  assert.deepEqual(
+    solve.mock.calls.map((call) => call.arguments[0]),
+    [[2, 6, 4, 10], [10, 8, 5, 2], [0, 5], [7]],
+  );
+  assert.deepEqual(mock.attempts, [
+    ['home', 'ready.cct', 5],
+    ['beta', 'zero.cct', 0],
+  ]);
+});
+
+test('either failed Trader I check blocks only that type for the scan', async (t) => {
+  for (const [answer, calls] of [
+    [0, 1],
+    [8, 2],
+  ]) {
+    const mock = game({
+      home: { 'first.cct': traderContract(zer0Prices) },
+      beta: { 'second.cct': traderContract([1]), 'later.cct': known([42]) },
+    });
+    const solve = t.mock.fn(() => answer);
+    await scanWithTrader(mock.ns, solve);
+    assert.equal(solve.mock.callCount(), calls);
+    assert.deepEqual(mock.attempts, [['beta', 'later.cct', 42]]);
+    assert.match(mock.output.at(-1), /2 × Algorithmic Stock Trader I .*first\.cct.*solver check failed/);
+  }
+});
+
+test('invalid Trader I answers skip only the affected file', async () => {
+  for (const bad of [-1, 1.5, '1', NaN, 2 ** 53]) {
+    const mock = game({ home: { 'bad.cct': traderContract(zer0Prices), 'good.cct': traderContract([4, 6]) } });
+    await scanWithTrader(mock.ns, (prices) =>
+      prices === zer0Prices ? bad : contracts.algorithmicStockTraderI(prices),
+    );
+    assert.deepEqual(mock.attempts, [['home', 'good.cct', 2]]);
   }
 });
 

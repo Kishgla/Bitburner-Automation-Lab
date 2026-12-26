@@ -86,6 +86,25 @@ test('a single checker reports all ready contracts across hosts without submitti
   assert.deepEqual(result.lines, ['INFO: 2 solvable contracts.']);
 });
 
+test('both previews count eligible Trader I files and stay quiet when none are ready', async (t) => {
+  const trader = { type: 'Algorithmic Stock Trader I', data: [10, 2, 1, 8], numTriesRemaining: () => 5 };
+  const skipped = {
+    'other.cct': { ...trader, type: 'Algorithmic Stock Trader II' },
+    'invalid.cct': { ...trader, data: [-1] },
+    'expired.cct': { ...trader, numTriesRemaining: () => 0 },
+  };
+  const none = await preview(t, { home: skipped });
+  assert.deepEqual(none.lines, []);
+  assert.match(none.toasts[0][0], /3 found .*0 ready .*3 unresolved/);
+
+  const ready = await preview(t, {
+    home: skipped,
+    zer0: { 'profit.cct': trader, 'zero.cct': { ...trader, data: [4, 3] } },
+  });
+  assert.deepEqual(ready.lines, ['INFO: 2 solvable contracts.']);
+  assert.match(ready.toasts[0][0], /5 found .*2 ready .*3 unresolved/);
+});
+
 test('full and low-RAM previews count eligible sums without spending tries', async (t) => {
   const sum = { type: 'Total Ways to Sum', data: 55, numTriesRemaining: () => 10 };
   const result = await preview(t, {
