@@ -319,6 +319,29 @@ test('field rechecks free RAM after waiting for a game session', async (t) => {
   assert.equal(ns.exec.mock.callCount(), 0);
 });
 
+test('field skips a second deployment when another worker starts during authentication and both would fit', async (t) => {
+  const { ns, run } = fixture(t, []);
+  const workers = [];
+  ns.ps = (host) => (host === 'neighbor' ? [...workers] : []);
+  ns.getServerUsedRam = () => workers.length * ns.self().ramUsage;
+  ns.hasRootAccess = () => false;
+  ns.dnet.getServerDetails = () => ({
+    isConnectedToCurrentServer: true,
+    isOnline: true,
+    modelId: 'ZeroLogon',
+    hasSession: false,
+  });
+  ns.dnet.authenticate = t.mock.fn(async () => {
+    workers.push({ filename: script, args: [6], pid: 8 });
+    return { success: true };
+  });
+  await run();
+  assert.equal(ns.dnet.authenticate.mock.callCount(), 1);
+  assert.ok(ns.getServerMaxRam() - ns.getServerUsedRam() >= ns.self().ramUsage);
+  assert.equal(ns.scp.mock.callCount(), 0);
+  assert.equal(ns.exec.mock.callCount(), 0);
+});
+
 test('field upgrades older neighbors and continues scanning after a failed launch', async (t) => {
   const { ns, run, logs } = fixture(t, []);
   ns.ps = (host) => (host === 'neighbor' ? [{ filename: 'darknet-agent.js', pid: 7, args: [4] }] : []);
