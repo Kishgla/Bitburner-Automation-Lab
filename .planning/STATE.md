@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
-stopped_at: The initial darknet sync queue passed local tests. Resume with the player's explanation of a rescan.
-last_updated: "2026-12-29T09:51:02.972Z"
+stopped_at: The player explained why C returns to the queue. The rescan test passed locally.
+last_updated: "2026-12-29T10:09:17.076Z"
 last_activity: 2026-12-29
-last_activity_desc: Tested the player's initial darknet sync queue.
-state_head: 6f90d7752c4678c24e431a1f3806a5b1dc407ba1
+last_activity_desc: Verified the player's returning-neighbor example for the initial darknet sync queue.
+state_head: 94954c26db04379558aa804408924f6a9577ea0a
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-29 — Completed quick task 261229-2ee to test the initial darknet sync queue.
+Last activity: 2026-12-29 — Verified the returning-neighbor example for the initial darknet sync queue.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -117,6 +117,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 261225-fza | Split the darknet home manager and field worker to reduce RAM | 2026-12-25 | 443b089 | [261225-fza-split-darknet-home-and-field-agents-to-r](./quick/261225-fza-split-darknet-home-and-field-agents-to-r/) |
 | 261225-q4z | Register and test Algorithmic Stock Trader I | 2026-12-25 | d9faa5d | [261225-q4z-register-and-test-algorithmic-stock-trad](./quick/261225-q4z-register-and-test-algorithmic-stock-trad/) |
 | 261229-2ee | Test the initial darknet synchronization queue | 2026-12-29 | 6f90d77 | [261229-2ee-test-the-initial-darknet-sync-queue](./quick/261229-2ee-test-the-initial-darknet-sync-queue/) |
+| 25 | Verify the player's returning-neighbor example for the initial darknet sync queue | 2026-12-29 | 94954c2 | — |
 
 ## Deferred Items
 
@@ -126,6 +127,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-29 09:51 UTC
-Stopped at: The initial darknet sync queue passed local tests. Ask the player to explain the result and an edge case before connecting live messaging.
-Resume file: .planning/quick/261229-2ee-test-the-initial-darknet-sync-queue/261229-2ee-SUMMARY.md
+Last session: 2026-12-29 10:09 UTC
+Stopped at: The player explained that D records only successful updates. C becomes eligible again when it returns during the same round. The local test confirmed C then G. Live messaging remains under discussion.
+Resume file: tools/darknet-agent.test.mjs
