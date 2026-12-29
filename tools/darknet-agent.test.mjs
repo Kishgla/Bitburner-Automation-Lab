@@ -24,6 +24,24 @@ test('D keeps A and B complete when C disappears and syncs E before F', () => {
   assert.equal(sync.next, undefined);
 });
 
+test('D retries C when it returns before the end of the initial sync round', () => {
+  const sync = createInitialSync(['A', 'B', 'C']);
+  sync.complete('A');
+  sync.complete('B');
+  assert.equal(sync.next, 'C');
+
+  sync.rescan(['A', 'B', 'E', 'F']);
+  sync.complete('E');
+  assert.equal(sync.next, 'F');
+
+  sync.rescan(['A', 'C', 'E', 'G']);
+  assert.equal(sync.next, 'C');
+  sync.complete('C');
+  assert.equal(sync.next, 'G');
+  sync.complete('G');
+  assert.equal(sync.next, undefined);
+});
+
 test('a late completion from C cannot consume E, and duplicate names need only one update', () => {
   const sync = createInitialSync(['C']);
   sync.rescan(['E', 'E', 'F']);
