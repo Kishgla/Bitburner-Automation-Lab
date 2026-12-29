@@ -4,13 +4,17 @@ The game requires `DarkscapeNavigator.exe` on `home` to unlock the darknet API. 
 
 Sync both scripts to `home`. Use `run darknet-agent.js` on `home` or start it through `run automate.js`. The [home manager](../src/darknet-agent.js) starts [darknet-field.js](../src/darknet-field.js) on `darkweb` if needed and stays on home to collect reports. Each worker needs only the field script and passes its version to the next worker. A second home launch reports the manager's PID and exits.
 
+## Manual unlocks
+
+Unlocking a server in the Dark Net browser gives you access. Bitburner [checks each script's own session](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/DarkNet/effects/offlineServerHandling.ts#L95-L121) before allowing it to copy or start a worker there. A neighboring agent with a session can deploy automatically. The existing ZeroLogon check also remains available after an agent restarts.
+
+If an unlocked neighbor has enough RAM but the observing agent lacks a session, the agent prints a terminal notice with the target hostname. Start `darknet-field.js` on that host in the Dark Net browser. Leave the arguments empty. The agents recognize this as a manual launch and leave it running. They never read your browser password. Each observer prints once while the same condition persists, so several neighbors can report the same host.
+
 ## RAM and upgrades
 
-Before syncing the split, record the original script's RAM with `mem darknet-agent.js`. After syncing, run `mem darknet-agent.js` and `mem darknet-field.js` on home. Compare each figure separately with the original. Only the manager runs on home.
+Use `mem darknet-agent.js` and `mem darknet-field.js` on home to check the installed scripts. The manager checks space on `darkweb` at startup. Field workers check each neighbor against their own one-thread RAM cost. Used RAM already includes the server owner's blocked RAM. An exact fit is enough. If space is short, the worker skips copying and launching there and checks again on the next five-second scan.
 
-The local Netscript declarations put the savings at 3.65 GB on home and 0.05 GB per field worker. Most savings are on home because the worker still needs the [2 GB cache API](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/ScriptEditor/NetscriptDefinitions.d.ts#L4878-L4887) and the other field APIs. The field worker saves 0.05 GB by getting its host from `ns.self().server`.
-
-Stop the old manager on home and run `run darknet-agent.js` again. The version 5 field worker replaces a running version 4 `darknet-agent.js` on a remote host after the new worker starts. Each scan also checks for an older worker that a version 4 neighbor may have restarted. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
+After syncing both scripts, stop the old manager on home and run `run darknet-agent.js` again. The version 6 worker replaces older versioned workers only after the new process starts. For a manual worker started without arguments, restart it yourself to load an update. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
 
 If a remote host lacks RAM for both versions, stop just the old worker on that host to free space. For `darkweb`, restart the home manager to retry the launch. Other reachable hosts get another chance on the next five-second neighbor scan. If the field script is missing, sync it to home and restart the manager. Home can still collect reports from existing workers when startup fails.
 

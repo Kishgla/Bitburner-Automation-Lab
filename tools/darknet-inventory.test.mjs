@@ -43,6 +43,9 @@ function fixture(t, capacity = 50) {
       scp,
       exec,
       self: () => ({ server: host, filename: host === 'home' ? script : field }),
+      getScriptRam: () => 7.85,
+      getServerMaxRam: () => 16,
+      getServerUsedRam: () => 0,
       kill: t.mock.fn((target) => {
         const index = processes[host].findIndex((proc) => proc.pid === target);
         if (index === -1) return false;
@@ -114,7 +117,7 @@ test('home stays active after launching darkweb and a second manager exits witho
     field,
     'darkweb',
     { threads: 1, preventDuplicates: true },
-    5,
+    6,
   ]);
 });
 
@@ -129,7 +132,33 @@ test('each entry point exits on the wrong host before accessing game files', asy
   }
 });
 
-test('a version 5 field worker replaces version 4 and sends its first report to home', async (t) => {
+test('home leaves a manually launched field agent on darkweb alone', async (t) => {
+  const { manager, processes, run } = fixture(t);
+  processes.darkweb = [{ filename: field, args: [], pid: 2 }];
+  await run(manager);
+  assert.equal(manager.scp.mock.callCount(), 0);
+  assert.equal(manager.exec.mock.callCount(), 0);
+});
+
+test('home collects reports while darkweb lacks space for a new worker', async (t) => {
+  const { manager, worker, processes, run, entries } = fixture(t);
+  processes.darkweb = [{ filename: field, args: [5], pid: 7 }];
+  manager.getScriptRam = (name, host) => {
+    assert.equal(name, field);
+    assert.equal(host, 'home');
+    return 8;
+  };
+  manager.getServerUsedRam = () => 8.01;
+  await run(worker('beta', new Map([['notes.txt', 'saved']])));
+  await run(manager, 3);
+  assert.equal(manager.scp.mock.callCount(), 0);
+  assert.equal(manager.exec.mock.callCount(), 0);
+  assert.equal(processes.darkweb[0].pid, 7);
+  assert.equal(entries()[0].host, 'beta');
+  assert.equal(manager.tprint.mock.calls.filter((call) => /RAM/.test(call.arguments[0])).length, 1);
+});
+
+test('a version 6 field worker replaces version 4 and sends its first report to home', async (t) => {
   const { manager, worker, processes, run, entries } = fixture(t);
   processes.darkweb = [
     { filename: script, args: [4], pid: 7 },
@@ -155,7 +184,7 @@ test('a version 5 field worker replaces version 4 and sends its first report to 
 test('field detects a legacy worker that returns after the upgrade', async (t) => {
   const { worker, processes, run } = fixture(t);
   const remote = worker('darkweb', new Map());
-  processes.darkweb = [{ filename: field, args: [5], pid: remote.pid }];
+  processes.darkweb = [{ filename: field, args: [6], pid: remote.pid }];
   let scans = 0;
   await run(remote, 2, () => {
     if (++scans === 1) processes.darkweb.push({ filename: script, args: [4], pid: 7 });

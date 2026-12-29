@@ -4,7 +4,7 @@ const INVENTORY_FILE = '/darknet/inventory.json';
 const INVENTORY_FORMAT = 'darknet-inventory-v1';
 const ARCHIVE = 'darknet/files/';
 // Keep the launch version in sync across both standalone scripts.
-const FIELD_VERSION = 5;
+const FIELD_VERSION = 6;
 const FIELD_SCRIPT = 'darknet-field.js';
 const MANAGER_SCRIPT = 'darknet-agent.js';
 
@@ -126,13 +126,35 @@ function collectReports(ns) {
 
 /** @param {NS} ns @param {string} host */
 function hasCurrentAgent(ns, host) {
-  return ns
-    .ps(host)
-    .some(
-      (proc) =>
-        (proc.filename === FIELD_SCRIPT || proc.filename === MANAGER_SCRIPT) &&
-        Number(proc.args[0] ?? 0) >= FIELD_VERSION,
+  return ns.ps(host).some(({ filename, args }) => {
+    if (filename !== FIELD_SCRIPT && filename !== MANAGER_SCRIPT) return false;
+    // The Dark Net browser can start the field script without version arguments.
+    if (filename === FIELD_SCRIPT && args.length === 0) return true;
+    const version = Number(args[0] ?? 0);
+    return !Number.isFinite(version) || version >= FIELD_VERSION;
+  });
+}
+
+/** @param {NS} ns */
+function startFieldWorker(ns) {
+  const required = ns.getScriptRam(FIELD_SCRIPT, 'home');
+  if (!required) {
+    ns.tprint('Cannot load darknet-field.js on home. Home will still collect file reports.');
+    return;
+  }
+  const free = Math.round((ns.getServerMaxRam('darkweb') - ns.getServerUsedRam('darkweb')) * 100) / 100;
+  if (free < required) {
+    ns.tprint(
+      `Insufficient RAM on darkweb (${free} GB free, ${required} GB needed). Home will still collect file reports.`,
     );
+    return;
+  }
+  if (
+    !ns.scp(FIELD_SCRIPT, 'darkweb') ||
+    !ns.exec(FIELD_SCRIPT, 'darkweb', { threads: 1, preventDuplicates: true }, FIELD_VERSION)
+  ) {
+    ns.tprint('Cannot start agent on darkweb. Home will still collect file reports.');
+  }
 }
 
 /**
@@ -160,11 +182,8 @@ export async function main(ns) {
   } else if (!hasCurrentAgent(ns, 'darkweb')) {
     if (!files.has(FIELD_SCRIPT)) {
       ns.tprint('Missing darknet-field.js on home. Home will still collect file reports.');
-    } else if (
-      !ns.scp(FIELD_SCRIPT, 'darkweb') ||
-      !ns.exec(FIELD_SCRIPT, 'darkweb', { threads: 1, preventDuplicates: true }, FIELD_VERSION)
-    ) {
-      ns.tprint('Cannot start agent on darkweb. Home will still collect file reports.');
+    } else {
+      startFieldWorker(ns);
     }
   }
   ns.tprint(`Darknet inventory listening on port ${INVENTORY_PORT}. Index: ${INVENTORY_FILE}`);

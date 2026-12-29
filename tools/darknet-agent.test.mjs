@@ -74,7 +74,10 @@ function fixture(t, entries) {
   t.mock.method(Date, 'now', () => now);
   const ns = {
     pid: 1,
-    self: () => ({ server: 'darkweb', filename: script }),
+    self: () => ({ server: 'darkweb', filename: script, ramUsage: 7.85 }),
+    getServerMaxRam: () => 16,
+    getServerUsedRam: () => 0,
+    hasRootAccess: () => true,
     ps: () => [],
     dnet: {
       probe: () => ['neighbor'],
@@ -191,14 +194,14 @@ test('prints and toasts each cache reward once and leaves ordinary files untouch
   assert.equal(ns.scp.mock.callCount(), 2);
   for (const call of ns.scp.mock.calls) assert.deepEqual(call.arguments.slice(0, 2), [script, 'neighbor']);
   for (const call of ns.exec.mock.calls) {
-    assert.deepEqual(call.arguments, [script, 'neighbor', { threads: 1, preventDuplicates: true }, 5]);
+    assert.deepEqual(call.arguments, [script, 'neighbor', { threads: 1, preventDuplicates: true }, 6]);
   }
 });
 
-test('field leaves a current or newer worker in place on this host and its neighbors', async (t) => {
-  for (const version of [5, 6]) {
+test('field respects manual, current and newer workers locally and on its neighbors', async (t) => {
+  for (const args of [[], [6], [7]]) {
     const { ns, run } = fixture(t, []);
-    const existing = { filename: script, pid: 7, args: [version] };
+    const existing = { filename: script, pid: 7, args };
     ns.ps = () => [existing];
     await main(ns);
     assert.equal(ns.write.mock.callCount(), 0);
@@ -207,6 +210,113 @@ test('field leaves a current or newer worker in place on this host and its neigh
     assert.equal(ns.scp.mock.callCount(), 0);
     assert.equal(ns.exec.mock.callCount(), 0);
   }
+});
+
+test('field skips a shortfall across scans and launches once at an exact fit including blocked RAM', async (t) => {
+  const { ns, run } = fixture(t, []);
+  ns.self = () => ({ server: 'darkweb', filename: script, ramUsage: 7.9 });
+  ns.getServerMaxRam = () => 8;
+  let used = 0.11;
+  ns.getServerUsedRam = () => used;
+  ns.dnet.getServerDetails = () => ({
+    isConnectedToCurrentServer: true,
+    isOnline: true,
+    hasSession: true,
+    blockedRam: 0.1,
+  });
+  let scans = 0;
+  await run(3, () => {
+    if (++scans <= 2) {
+      assert.equal(ns.scp.mock.callCount(), 0);
+      assert.equal(ns.exec.mock.callCount(), 0);
+    }
+    if (scans === 2) used = 0.1;
+  });
+  assert.equal(ns.scp.mock.callCount(), 1);
+  assert.equal(ns.exec.mock.callCount(), 1);
+});
+
+test('low RAM on one neighbor leaves other neighbors eligible for deployment', async (t) => {
+  const { ns, run } = fixture(t, []);
+  ns.dnet.probe = () => ['small', 'ready'];
+  ns.getServerMaxRam = (host) => (host === 'small' ? 4 : 16);
+  await run();
+  assert.equal(ns.scp.mock.callCount(), 1);
+  assert.equal(ns.scp.mock.calls[0].arguments[1], 'ready');
+  assert.equal(ns.exec.mock.callCount(), 1);
+  assert.equal(ns.exec.mock.calls[0].arguments[1], 'ready');
+});
+
+test('field notices a browser unlock once and waits for its own session before deploying', async (t) => {
+  const { ns, run } = fixture(t, []);
+  let scans = 0;
+  ns.hasRootAccess = (host) => host === 'neighbor' && scans >= 1;
+  ns.dnet.getServerDetails = () => ({
+    isConnectedToCurrentServer: true,
+    isOnline: true,
+    modelId: 'MockModel',
+    hasSession: scans >= 3,
+  });
+  await run(4, () => {
+    if (scans === 0) assert.equal(ns.tprint.mock.callCount(), 0);
+    if (scans < 3) {
+      assert.equal(ns.scp.mock.callCount(), 0);
+      assert.equal(ns.exec.mock.callCount(), 0);
+    }
+    scans++;
+  });
+  assert.equal(ns.tprint.mock.callCount(), 1);
+  assert.match(ns.tprint.mock.calls[0].arguments[0], /neighbor.*unlocked.*darknet-field\.js/i);
+  assert.equal(ns.scp.mock.callCount(), 1);
+  assert.equal(ns.exec.mock.callCount(), 1);
+});
+
+test('a manual launch clears the notice and a later stop makes the unlocked node eligible again', async (t) => {
+  const { ns, run } = fixture(t, []);
+  ns.dnet.getServerDetails = () => ({ isConnectedToCurrentServer: true, isOnline: true, hasSession: false });
+  let scans = 0;
+  ns.ps = (host) => (host === 'neighbor' && scans === 1 ? [{ filename: script, args: [], pid: 8 }] : []);
+  await run(4, () => {
+    scans++;
+    assert.equal(ns.tprint.mock.callCount(), scans < 3 ? 1 : 2);
+  });
+  assert.equal(ns.exec.mock.callCount(), 0);
+  assert.equal(ns.scp.mock.callCount(), 0);
+});
+
+test('a restarted field worker can still use the existing ZeroLogon path on an unlocked node', async (t) => {
+  const { ns, run } = fixture(t, []);
+  ns.dnet.getServerDetails = () => ({
+    isConnectedToCurrentServer: true,
+    isOnline: true,
+    modelId: 'ZeroLogon',
+    hasSession: false,
+  });
+  ns.dnet.authenticate = t.mock.fn(async () => ({ success: true }));
+  await run();
+  assert.equal(ns.exec.mock.callCount(), 1);
+  assert.equal(ns.tprint.mock.callCount(), 0);
+});
+
+test('field rechecks free RAM after waiting for a game session', async (t) => {
+  const { ns, run } = fixture(t, []);
+  let used = 0;
+  ns.getServerUsedRam = () => used;
+  ns.hasRootAccess = () => false;
+  ns.dnet.getServerDetails = () => ({
+    isConnectedToCurrentServer: true,
+    isOnline: true,
+    modelId: 'ZeroLogon',
+    hasSession: false,
+  });
+  ns.dnet.authenticate = t.mock.fn(async () => {
+    used = 12;
+    return { success: true };
+  });
+  await run();
+  assert.equal(ns.dnet.authenticate.mock.callCount(), 1);
+  assert.equal(ns.scp.mock.callCount(), 0);
+  assert.equal(ns.exec.mock.callCount(), 0);
 });
 
 test('field upgrades older neighbors and continues scanning after a failed launch', async (t) => {

@@ -9,7 +9,7 @@ const MAX_FILE_LENGTH = 65_536;
 const INVENTORY_PORT = 4850;
 const INVENTORY_FORMAT = 'darknet-inventory-v1';
 // Keep the launch version in sync across both standalone scripts.
-const FIELD_VERSION = 5;
+const FIELD_VERSION = 6;
 const FIELD_SCRIPT = 'darknet-field.js';
 const MANAGER_SCRIPT = 'darknet-agent.js';
 
@@ -340,23 +340,42 @@ function isWorker(proc) {
   return proc.filename === FIELD_SCRIPT || proc.filename === MANAGER_SCRIPT;
 }
 
+/** @param {import('@ns').ProcessInfo} proc */
+function isCurrentWorker(proc) {
+  if (!isWorker(proc)) return false;
+  // A field worker started manually in the Dark Net browser may have no arguments.
+  if (proc.filename === FIELD_SCRIPT && proc.args.length === 0) return true;
+  const version = Number(proc.args[0] ?? 0);
+  return !Number.isFinite(version) || version >= FIELD_VERSION;
+}
+
+/** @param {NS} ns @param {string} host @param {number} required */
+function canDeploy(ns, host, required) {
+  if (ns.ps(host).some(isCurrentWorker)) return false;
+  // Used RAM already includes the owner's blocked RAM. A replacement must fit beside the old worker.
+  const free = Math.round((ns.getServerMaxRam(host) - ns.getServerUsedRam(host)) * 100) / 100;
+  return required > 0 && free >= required;
+}
+
 /**
- * Launched remotely with the field version as the first argument.
+ * Launched remotely with the field version or manually with no arguments.
  * Updates the local map, opens caches and sends inventory reports to home.
  * @param {NS} ns
  */
 export async function main(ns) {
-  const hostname = ns.self().server;
+  const { server: hostname, ramUsage } = ns.self();
   if (hostname === 'home') {
     ns.tprint('Run darknet-agent.js on home. Remote hosts use darknet-field.js.');
     return;
   }
 
   const updateMap = createMapUpdater(ns, hostname);
+  /** @type {Set<string>} */
+  const awaitingSession = new Set();
   while (true) {
     // A v4 neighbor only knows the old filename and can relaunch it after this host upgrades.
     const others = ns.ps(hostname).filter((proc) => proc.pid !== ns.pid && isWorker(proc));
-    if (!others.every((proc) => Number(proc.args[0] ?? 0) < FIELD_VERSION)) return;
+    if (others.some(isCurrentWorker)) return;
     for (const proc of others) {
       if (!ns.kill(proc.pid)) return;
     }
@@ -365,34 +384,42 @@ export async function main(ns) {
     const neighbors = ns.dnet.probe();
 
     updateMap(neighbors);
+    for (const host of awaitingSession) {
+      if (!neighbors.includes(host)) awaitingSession.delete(host);
+    }
 
     // connect to new nodes
     for (const neighbor of neighbors) {
       if (neighbor === 'home') continue;
       const details = ns.dnet.getServerDetails(neighbor);
-      if (!details.isConnectedToCurrentServer) {
-        // if we can't connect to the node, skip it
+      if (!details.isConnectedToCurrentServer || !details.isOnline || !canDeploy(ns, neighbor, ramUsage)) {
+        awaitingSession.delete(neighbor);
         continue;
       }
 
-      // if the node is offline, skip it
-      if (!details.isOnline) {
-        continue;
-      }
-
-      // if the agent is already running on this node with the same or newer version, skip it
-      if (ns.ps(neighbor).some((proc) => isWorker(proc) && Number(proc.args[0] ?? 0) >= FIELD_VERSION)) {
-        continue;
-      }
-
-      // if we don't have a session on the node, try to establish one by attempting the authentication challenge
       if (!details.hasSession) {
-        // try to solve the server first
-        if (!(await serverSolver(ns, neighbor))) {
-          ns.print(`${RED}Failed to solve server: ${neighbor}${RESET}`);
+        // A browser unlock gives the player access, but the session belongs to a single PID.
+        const unlocked = ns.hasRootAccess(neighbor);
+        if (unlocked && awaitingSession.has(neighbor)) continue;
+        // Keep the existing ZeroLogon path available after a worker restart.
+        const solved = (!unlocked || details.modelId === 'ZeroLogon') && (await serverSolver(ns, neighbor));
+        if (!solved) {
+          if (unlocked) {
+            awaitingSession.add(neighbor);
+            ns.tprint(
+              `${neighbor} is unlocked. The agent on ${hostname} needs its own session. ` +
+                `Start ${FIELD_SCRIPT} on ${neighbor} in the Dark Net browser.`,
+            );
+          } else {
+            awaitingSession.delete(neighbor);
+            ns.print(`${RED}Failed to solve server: ${neighbor}${RESET}`);
+          }
           continue;
         }
+        // The game can change while this script is waiting for a session.
+        if (!canDeploy(ns, neighbor, ramUsage)) continue;
       }
+      awaitingSession.delete(neighbor);
 
       // copy the agent onto the new node
       if (!ns.scp(FIELD_SCRIPT, neighbor)) {
