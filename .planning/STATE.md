@@ -4,10 +4,10 @@ current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
 stopped_at: Darknet worker access and RAM checks passed simulations. Browser launches and version 6 upgrades need live confirmation.
-last_updated: "2026-12-29T11:29:48.231Z"
+last_updated: "2026-12-29T11:53:13.873Z"
 last_activity: 2026-12-29
-last_activity_desc: Tested session and RAM checks for darknet worker launches.
-state_head: 0978593bf8af78bae6989c0ad51708e2911409e5
+last_activity_desc: Verified that the field agent skips a duplicate after another worker starts during authentication.
+state_head: 3a19c1e82fb048ad154a43886dcb493dd835c0cf
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-29 — Completed quick task 261229-4mf to check darknet worker access and RAM.
+Last activity: 2026-12-29 — Verified the player's example of a second worker arriving during authentication.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -120,6 +120,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 261229-2ee | Test the initial darknet synchronization queue | 2026-12-29 | 6f90d77 | [261229-2ee-test-the-initial-darknet-sync-queue](./quick/261229-2ee-test-the-initial-darknet-sync-queue/) |
 | 25 | Verify the player's returning-neighbor example for the initial darknet sync queue | 2026-12-29 | 94954c2 | — |
 | 261229-4mf | Recognize unlocked darknet hosts and skip deployments without enough RAM | 2026-12-29 | 0978593 | [261229-4mf-check-darknet-access-and-worker-ram](./quick/261229-4mf-check-darknet-access-and-worker-ram/) |
+| 27 | Verify that a worker starting during authentication prevents a duplicate launch even with RAM to spare | 2026-12-29 | 3a19c1e | — |
 
 ## Deferred Items
 
@@ -129,6 +130,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-29 11:29 UTC
-Stopped at: The version 6 session and RAM checks passed locally. Ask the player to explain a change in available RAM during a scan. Browser launch and upgrade checks remain pending in game.
+Last session: 2026-12-29 11:53 UTC
+Stopped at: The player explained how stale information could cause a duplicate deployment or a failed launch. With room for two workers, the simulation confirmed that the process check prevented even the copy. Browser launch and upgrade checks remain pending in game.
 Resume file: .planning/quick/261229-4mf-check-darknet-access-and-worker-ram/261229-4mf-SUMMARY.md
