@@ -300,6 +300,40 @@ async function serverSolver(ns, server) {
   }
 }
 
+/**
+ * Track one initial round of full updates from neighboring field agents.
+ * An empty queue ends the round. A new round starts with a fresh set.
+ * @param {readonly string[]} neighbors
+ */
+export function createInitialSync(neighbors) {
+  /** @type {Set<string>} */
+  const syncedNeighbors = new Set();
+  let syncQueue = [...new Set(neighbors)];
+
+  return {
+    get next() {
+      return syncQueue.at(0);
+    },
+
+    /** @param {string} neighbor */
+    complete(neighbor) {
+      // A late or duplicate completion must never remove another neighbor.
+      if (!syncQueue.length || syncQueue[0] !== neighbor) return false;
+      syncQueue.shift();
+      syncedNeighbors.add(neighbor);
+      if (!syncQueue.length) syncedNeighbors.clear();
+      return true;
+    },
+
+    /** @param {readonly string[]} visible */
+    rescan(visible) {
+      if (!syncQueue.length) return;
+      syncQueue = [...new Set(visible)].filter((neighbor) => !syncedNeighbors.has(neighbor));
+      if (!syncQueue.length) syncedNeighbors.clear();
+    },
+  };
+}
+
 /** @param {import('@ns').ProcessInfo} proc */
 function isWorker(proc) {
   // On a remote host, darknet-agent.js is a pre-split worker.

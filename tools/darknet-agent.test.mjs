@@ -1,10 +1,51 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { main } from '../src/darknet-field.js';
+import { createInitialSync, main } from '../src/darknet-field.js';
 
 const mapFile = 'darknet-map.txt';
 const script = 'darknet-field.js';
 const path = (name) => name.replace(/^\//, '');
+
+test('D keeps A and B complete when C disappears and syncs E before F', () => {
+  const sync = createInitialSync(['A', 'B', 'C']);
+  assert.equal(sync.next, 'A');
+  sync.complete('A');
+  assert.equal(sync.next, 'B');
+  sync.complete('B');
+  assert.equal(sync.next, 'C');
+
+  sync.rescan(['A', 'B', 'E', 'F']);
+  assert.equal(sync.next, 'E');
+  sync.complete('E');
+  assert.equal(sync.next, 'F');
+  sync.rescan(['A', 'B', 'E', 'F']);
+  assert.equal(sync.next, 'F');
+  sync.complete('F');
+  assert.equal(sync.next, undefined);
+});
+
+test('a late completion from C cannot consume E, and duplicate names need only one update', () => {
+  const sync = createInitialSync(['C']);
+  sync.rescan(['E', 'E', 'F']);
+  assert.equal(sync.complete('C'), false);
+  assert.equal(sync.next, 'E');
+  assert.equal(sync.complete('E'), true);
+  assert.equal(sync.complete('E'), false);
+  assert.equal(sync.next, 'F');
+  sync.complete('F');
+  assert.equal(sync.next, undefined);
+});
+
+test('a finished round stays closed and a fresh round has no memory of it', () => {
+  const sync = createInitialSync(['A', 'B']);
+  sync.complete('A');
+  sync.rescan(['A']);
+  assert.equal(sync.next, undefined);
+  sync.rescan(['B']);
+  assert.equal(sync.next, undefined);
+  assert.equal(createInitialSync(['A']).next, 'A');
+  assert.equal(createInitialSync([]).next, undefined);
+});
 
 function fixture(t, entries) {
   const disk = new Map(entries);
