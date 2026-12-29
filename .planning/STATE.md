@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
-stopped_at: The player explained why C returns to the queue. The rescan test passed locally.
-last_updated: "2026-12-29T10:09:17.076Z"
+stopped_at: Darknet worker access and RAM checks passed simulations. Browser launches and version 6 upgrades need live confirmation.
+last_updated: "2026-12-29T11:29:48.231Z"
 last_activity: 2026-12-29
-last_activity_desc: Verified the player's returning-neighbor example for the initial darknet sync queue.
-state_head: 94954c26db04379558aa804408924f6a9577ea0a
+last_activity_desc: Tested session and RAM checks for darknet worker launches.
+state_head: 0978593bf8af78bae6989c0ad51708e2911409e5
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-29 — Verified the returning-neighbor example for the initial darknet sync queue.
+Last activity: 2026-12-29 — Completed quick task 261229-4mf to check darknet worker access and RAM.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -65,7 +65,8 @@ See the key decisions in PROJECT.md.
 - Scheduler v15 prefers `joesguns` and falls back to `n00dles` for XP. Each target requires root access and its current hacking level. Sharing can use all spare RAM if neither qualifies.
 - The player wants Hacknet to accept slow upgrades when their cost is small relative to cash and to leave most contract rewards available. After one automatic starter, the defaults allow two hours of additional earnings plus 0.1% of cash per upgrade. Cap each round at 10% of cash. Cap net investment since install, including starter and manual costs, at the smaller of 10% or $1M plus 1% of estimated cash without Hacknet.
 
-- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 5.
+- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 6.
+- The player unlocks neighbors in the Dark Net browser. Each field worker needs its own session for automatic deployment. When browser access alone is available, the fallback is a terminal notice to start `darknet-field.js` on the target without arguments. Workers skip launches while RAM is short.
 - The player proposed that returning field agents request full updates. They traced D's rescan after C disappeared. A and B were already complete, so only E and F remained. After a successful update from E, D marks E complete and moves to F. The temporary set lasts for one round. Only local tests call `createInitialSync`.
 - The player described saving incoming transmissions before acknowledging them, processing rumors individually and matching reports on home by sender, recipient and transmission ID. Those ideas remain under discussion. Keep further coordination work tied to the player's own examples.
 
@@ -118,6 +119,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 261225-q4z | Register and test Algorithmic Stock Trader I | 2026-12-25 | d9faa5d | [261225-q4z-register-and-test-algorithmic-stock-trad](./quick/261225-q4z-register-and-test-algorithmic-stock-trad/) |
 | 261229-2ee | Test the initial darknet synchronization queue | 2026-12-29 | 6f90d77 | [261229-2ee-test-the-initial-darknet-sync-queue](./quick/261229-2ee-test-the-initial-darknet-sync-queue/) |
 | 25 | Verify the player's returning-neighbor example for the initial darknet sync queue | 2026-12-29 | 94954c2 | — |
+| 261229-4mf | Recognize unlocked darknet hosts and skip deployments without enough RAM | 2026-12-29 | 0978593 | [261229-4mf-check-darknet-access-and-worker-ram](./quick/261229-4mf-check-darknet-access-and-worker-ram/) |
 
 ## Deferred Items
 
@@ -127,6 +129,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-29 10:09 UTC
-Stopped at: The player explained that D records only successful updates. C becomes eligible again when it returns during the same round. The local test confirmed C then G. Live messaging remains under discussion.
-Resume file: tools/darknet-agent.test.mjs
+Last session: 2026-12-29 11:29 UTC
+Stopped at: The version 6 session and RAM checks passed locally. Ask the player to explain a change in available RAM during a scan. Browser launch and upgrade checks remain pending in game.
+Resume file: .planning/quick/261229-4mf-check-darknet-access-and-worker-ram/261229-4mf-SUMMARY.md
