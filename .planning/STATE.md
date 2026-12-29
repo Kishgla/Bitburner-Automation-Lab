@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
-stopped_at: Algorithmic Stock Trader I passed local tests. The player will verify the preview and acceptance on zer0.
-last_updated: "2026-12-26T03:12:26.688Z"
-last_activity: 2026-12-25
-last_activity_desc: Registered and tested the player's Algorithmic Stock Trader I solver.
-state_head: d9faa5dae40e711ab2588dd3f3f4bf301522d65a
+stopped_at: The initial darknet sync queue passed local tests. Resume with the player's explanation of a rescan.
+last_updated: "2026-12-29T09:51:02.972Z"
+last_activity: 2026-12-29
+last_activity_desc: Tested the player's initial darknet sync queue.
+state_head: 6f90d7752c4678c24e431a1f3806a5b1dc407ba1
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-25 — Completed quick task 261225-q4z to register and test Algorithmic Stock Trader I.
+Last activity: 2026-12-29 — Completed quick task 261229-2ee to test the initial darknet sync queue.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -65,7 +65,9 @@ See the key decisions in PROJECT.md.
 - Scheduler v15 prefers `joesguns` and falls back to `n00dles` for XP. Each target requires root access and its current hacking level. Sharing can use all spare RAM if neither qualifies.
 - The player wants Hacknet to accept slow upgrades when their cost is small relative to cash and to leave most contract rewards available. After one automatic starter, the defaults allow two hours of additional earnings plus 0.1% of cash per upgrade. Cap each round at 10% of cash. Cap net investment since install, including starter and manual costs, at the smaller of 10% or $1M plus 1% of estimated cash without Hacknet.
 
-- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 5. The player described rumors and acknowledgments but has yet to settle batching and lost acknowledgments. Resume that exercise with the player's own trace before writing new coordination logic.
+- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 5.
+- The player proposed that returning field agents request full updates. They traced D's rescan after C disappeared. A and B were already complete, so only E and F remained. After a successful update from E, D marks E complete and moves to F. The temporary set lasts for one round. Only local tests call `createInitialSync`.
+- The player described saving incoming transmissions before acknowledging them, processing rumors individually and matching reports on home by sender, recipient and transmission ID. Those ideas remain under discussion. Keep further coordination work tied to the player's own examples.
 
 ### Pending Todos
 
@@ -114,6 +116,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 21 | Add Obsidian tasks for the GitHub branch migration and recurring pull request workflow | 2026-12-23 | 9e49652 | — |
 | 261225-fza | Split the darknet home manager and field worker to reduce RAM | 2026-12-25 | 443b089 | [261225-fza-split-darknet-home-and-field-agents-to-r](./quick/261225-fza-split-darknet-home-and-field-agents-to-r/) |
 | 261225-q4z | Register and test Algorithmic Stock Trader I | 2026-12-25 | d9faa5d | [261225-q4z-register-and-test-algorithmic-stock-trad](./quick/261225-q4z-register-and-test-algorithmic-stock-trad/) |
+| 261229-2ee | Test the initial darknet synchronization queue | 2026-12-29 | 6f90d77 | [261229-2ee-test-the-initial-darknet-sync-queue](./quick/261229-2ee-test-the-initial-darknet-sync-queue/) |
 
 ## Deferred Items
 
@@ -123,6 +126,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-26 03:12 UTC
-Stopped at: Algorithmic Stock Trader I passed local tests. The player will verify the preview and acceptance on zer0.
-Resume file: .planning/quick/261225-q4z-register-and-test-algorithmic-stock-trad/261225-q4z-SUMMARY.md
+Last session: 2026-12-29 09:51 UTC
+Stopped at: The initial darknet sync queue passed local tests. Ask the player to explain the result and an edge case before connecting live messaging.
+Resume file: .planning/quick/261229-2ee-test-the-initial-darknet-sync-queue/261229-2ee-SUMMARY.md
