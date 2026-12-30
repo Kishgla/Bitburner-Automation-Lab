@@ -3,11 +3,11 @@ gsd_state_version: "1.0"
 current_phase: 1
 current_phase_name: A solver I can explain
 status: planning
-stopped_at: Darknet worker access and RAM checks passed simulations. Browser launches and version 6 upgrades need live confirmation.
-last_updated: "2026-12-29T11:53:13.873Z"
-last_activity: 2026-12-29
-last_activity_desc: Verified that the field agent skips a duplicate after another worker starts during authentication.
-state_head: 3a19c1e82fb048ad154a43886dcb493dd835c0cf
+stopped_at: Version 7 model tallies passed local simulations. The player can explain the expiration edge case and check the list in Bitburner.
+last_updated: "2026-12-30T10:33:45.020Z"
+last_activity: 2026-12-30
+last_activity_desc: Added unsupported model tallies on home and verified older reports expire individually.
+state_head: 888859fff3fed0751b31aa2380e28ea1c83ab959
 progress:
   total_phases: 2
   completed_phases: 0
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-12-20)
 Phase: 1 of 2 (A solver I can explain)
 Plan: None yet
 Status: Ready to discuss
-Last activity: 2026-12-29 — Verified the player's example of a second worker arriving during authentication.
+Last activity: 2026-12-30 — Completed quick task 261230-37b to tally unsupported models by field agent version.
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -65,7 +65,8 @@ See the key decisions in PROJECT.md.
 - Scheduler v15 prefers `joesguns` and falls back to `n00dles` for XP. Each target requires root access and its current hacking level. Sharing can use all spare RAM if neither qualifies.
 - The player wants Hacknet to accept slow upgrades when their cost is small relative to cash and to leave most contract rewards available. After one automatic starter, the defaults allow two hours of additional earnings plus 0.1% of cash per upgrade. Cap each round at 10% of cash. Cap net investment since install, including starter and manual costs, at the smaller of 10% or $1M plus 1% of estimated cash without Hacknet.
 
-- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 6.
+- The player chose to separate the darknet home and field roles to reduce RAM. Keep `run darknet-agent.js` on home. It deploys `darknet-field.js` version 7.
+- The player wants encounter counts as a guide to choosing the next solver. Use `run darknet-agent.js --models` on home. The player traced three older reports dropping to two, one and zero. Each older report expires after ten minutes. Current counts survive restarts until upgrade. Version 7 is the first worker to report models.
 - The player unlocks neighbors in the Dark Net browser. Each field worker needs its own session for automatic deployment. When browser access alone is available, the fallback is a terminal notice to start `darknet-field.js` on the target without arguments. Workers skip launches while RAM is short.
 - The player proposed that returning field agents request full updates. They traced D's rescan after C disappeared. A and B were already complete, so only E and F remained. After a successful update from E, D marks E complete and moves to F. The temporary set lasts for one round. Only local tests call `createInitialSync`.
 - The player described saving incoming transmissions before acknowledging them, processing rumors individually and matching reports on home by sender, recipient and transmission ID. Those ideas remain under discussion. Keep further coordination work tied to the player's own examples.
@@ -121,6 +122,7 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 | 25 | Verify the player's returning-neighbor example for the initial darknet sync queue | 2026-12-29 | 94954c2 | — |
 | 261229-4mf | Recognize unlocked darknet hosts and skip deployments without enough RAM | 2026-12-29 | 0978593 | [261229-4mf-check-darknet-access-and-worker-ram](./quick/261229-4mf-check-darknet-access-and-worker-ram/) |
 | 27 | Verify that a worker starting during authentication prevents a duplicate launch even with RAM to spare | 2026-12-29 | 3a19c1e | — |
+| 261230-37b | Tally unsupported darknet models by agent version and expire older reports individually | 2026-12-30 | 888859f | [261230-37b-tally-unsupported-darknet-models-by-agen](./quick/261230-37b-tally-unsupported-darknet-models-by-agen/) |
 
 ## Deferred Items
 
@@ -130,6 +132,6 @@ Live confirmation of scheduler RAM, preview notifications, XP eligibility, Hackn
 
 ## Session Continuity
 
-Last session: 2026-12-29 11:53 UTC
-Stopped at: The player explained how stale information could cause a duplicate deployment or a failed launch. With room for two workers, the simulation confirmed that the process check prevented even the copy. Browser launch and upgrade checks remain pending in game.
-Resume file: .planning/quick/261229-4mf-check-darknet-access-and-worker-ram/261229-4mf-SUMMARY.md
+Last session: 2026-12-30 10:34 UTC
+Stopped at: All 205 tests passed. Ask the player to explain the result when an older and a current worker report the same model. Version 7 rollout, RAM, browser launch and the list still need live checks.
+Resume file: .planning/quick/261230-37b-tally-unsupported-darknet-models-by-agen/261230-37b-SUMMARY.md
