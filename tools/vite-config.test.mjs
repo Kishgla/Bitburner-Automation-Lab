@@ -11,5 +11,6 @@ test('Vite loads the dev server config and preserves Viteburner sync settings', 
   assert.ok(watch.some(({ pattern, transform }) => pattern === 'src/**/*.{js,ts}' && transform));
   assert.equal(download.location('contract-solvers.js'), 'src/contract-solvers.js');
   assert.equal(download.location('/darknet/inventory.json'), null);
+  assert.equal(download.location('darknet/models.json'), null);
   assert.equal(download.location('stock-influence/example.txt'), null);
 });

@@ -7,6 +7,7 @@ const script = 'darknet-agent.js';
 const field = 'darknet-field.js';
 const program = 'DarkscapeNavigator.exe';
 const inventory = 'darknet/inventory.json';
+const models = 'darknet/models.json';
 const folder = 'darknet/files/';
 const path = (name) => name.replace(/^\//, '');
 
@@ -16,16 +17,21 @@ function fixture(t, capacity = 50) {
     [field, ''],
   ]);
   const queue = [];
+  const modelQueue = [];
+  const ports = new Map([
+    [4850, queue],
+    [4851, modelQueue],
+  ]);
   const port = {
-    isEmpty: () => !queue.length,
-    isFull: () => queue.length >= capacity,
+    isEmpty: (id) => !ports.get(id).length,
+    isFull: (id) => ports.get(id).length >= capacity,
     tryWrite(id, value) {
-      if (port.isFull()) return false;
-      queue.push(structuredClone(value));
+      if (port.isFull(id)) return false;
+      ports.get(id).push(structuredClone(value));
       return true;
     },
-    peek: () => structuredClone(queue[0] ?? 'NULL PORT DATA'),
-    read: () => queue.shift() ?? 'NULL PORT DATA',
+    peek: (id) => structuredClone(ports.get(id)[0] ?? 'NULL PORT DATA'),
+    read: (id) => ports.get(id).shift() ?? 'NULL PORT DATA',
   };
   const processes = {
     home: [{ filename: script, args: [], pid: 1 }],
@@ -88,8 +94,152 @@ function fixture(t, capacity = 50) {
     assert.equal(data.format, 'darknet-inventory-v1');
     return data.entries;
   }
-  return { home, manager, worker, run, queue, entries, processes };
+  async function showModels() {
+    const lines = [];
+    await main({ ...manager, pid: 10, args: ['--models'], tprint: (line) => lines.push(line) });
+    return lines.join('\n');
+  }
+  return { home, manager, worker, run, queue, modelQueue, showModels, entries, processes };
 }
+
+test('old reports expire individually while the current tally survives time and a manager restart', async (t) => {
+  const { home, manager, run, modelQueue, showModels } = fixture(t);
+  const minutes = [1, 4, 8, 12, 15, 19];
+  let minute = 1;
+  t.mock.method(Date, 'now', () => minute * 60_000);
+  const old = { format: 'darknet-model-v1', version: 6, modelId: 'X' };
+  modelQueue.push(old, { ...old, version: 7 });
+  const sizes = [];
+  await run(manager, minutes.length, () => {
+    sizes.push(JSON.parse(home.get(models)).older.length);
+    minute = minutes[sizes.length] ?? 19;
+    if (minute === 4 || minute === 8) modelQueue.push(old);
+  });
+  assert.deepEqual(sizes, [1, 2, 3, 2, 1, 0]);
+  await run(manager);
+  const list = await showModels();
+  assert.doesNotMatch(list, /v6/);
+  assert.match(list, /v7\s+1\s+X/);
+});
+
+test('the read-only list groups older versions first and ranks by count within each version', async (t) => {
+  const { home, manager, run, modelQueue, showModels } = fixture(t);
+  const x = { format: 'darknet-model-v1', version: 6, modelId: 'X' };
+  const y = { ...x, modelId: 'Y', version: 7 };
+  modelQueue.push({ ...x, modelId: 'Y' }, y, { ...y, modelId: 'Z' }, x, x, y, y);
+  await run(manager);
+  const before = home.get(models);
+  modelQueue.push(x);
+  const list = await showModels();
+  assert.match(list, /v6\s+2\s+X\s+v6\s+1\s+Y\s+v7\s+3\s+Y\s+v7\s+1\s+Z/);
+  assert.equal(home.get(models), before);
+  assert.deepEqual(modelQueue, [x]);
+  assert.equal(manager.exec.mock.callCount(), 0);
+});
+
+test('a report expires at exactly ten minutes even if the manager is stopped', async (t) => {
+  const { manager, run, modelQueue, showModels, home } = fixture(t);
+  let now = 1_000;
+  t.mock.method(Date, 'now', () => now);
+  modelQueue.push({ format: 'darknet-model-v1', version: 6, modelId: 'X' });
+  await run(manager);
+  const saved = home.get(models);
+  now += 599_999;
+  assert.match(await showModels(), /v6\s+1\s+X/);
+  now++;
+  assert.match(await showModels(), /No unsupported models/);
+  assert.equal(home.get(models), saved);
+  await run(manager);
+  assert.deepEqual(JSON.parse(home.get(models)).older, []);
+});
+
+test('an upgrade resets the previous tally and starts counting late reports from older workers', async (t) => {
+  const { home, manager, run, modelQueue, showModels } = fixture(t);
+  home.set(
+    models,
+    JSON.stringify({
+      format: 'darknet-model-v1',
+      version: 6,
+      current: [{ modelId: 'X', count: 152 }],
+      older: [],
+    }),
+  );
+  modelQueue.push({ format: 'darknet-model-v1', version: 6, modelId: 'X' });
+  await run(manager);
+  assert.match(await showModels(), /v6\s+1\s+X/);
+  assert.equal(JSON.parse(home.get(models)).version, 7);
+});
+
+test('each field worker reports unsupported locked neighbors once per encounter, even without deployment RAM', async (t) => {
+  const { manager, worker, run, modelQueue, queue, showModels, entries } = fixture(t);
+  const a = worker('A', new Map([['notes.txt', 'saved']]));
+  a.hasRootAccess = (host) => host === 'open';
+  a.getServerMaxRam = () => 0;
+  let scans = 0;
+  a.dnet.probe = () => (scans === 2 ? [] : ['D', 'E', 'open', 'offline', 'supported', 'partial', 'covered']);
+  a.dnet.getServerDetails = (host) => ({
+    isConnectedToCurrentServer: true,
+    isOnline: host !== 'offline',
+    hasSession: false,
+    modelId: host === 'supported' ? 'ZeroLogon' : ['partial', 'covered'].includes(host) ? 'FreshInstall_1.0' : 'X',
+    passwordHint: 'private',
+    passwordFormat: 'alphabetic',
+    passwordLength: host === 'covered' ? 8 : 5,
+  });
+  await run(a, 4, () => scans++);
+  const report = { format: 'darknet-model-v1', version: 7, modelId: 'X' };
+  const partial = { ...report, modelId: 'FreshInstall_1.0' };
+  assert.deepEqual(modelQueue, [report, report, partial, report, report, partial]);
+  assert.equal(queue.length, 1);
+  await run(manager);
+  assert.equal(entries()[0].name, 'notes.txt');
+  assert.match(await showModels(), /v7\s+4\s+X\s+v7\s+2\s+FreshInstall_1.0/);
+});
+
+test('a full model port retries next scan without repeating a successful report', async (t) => {
+  const { worker, run, modelQueue } = fixture(t, 1);
+  const remote = worker('B', new Map());
+  remote.hasRootAccess = () => false;
+  remote.dnet.probe = () => ['D'];
+  remote.dnet.getServerDetails = () => ({ isConnectedToCurrentServer: true, isOnline: true, modelId: 'Y' });
+  modelQueue.push('busy');
+  const messages = [];
+  await run(remote, 3, () => messages.push(...modelQueue.splice(0)));
+  assert.deepEqual(messages, ['busy', { format: 'darknet-model-v1', version: 7, modelId: 'Y' }]);
+});
+
+test('bad model data leaves unrelated messages, damaged saves and file inventory alone', async (t) => {
+  const { manager, home, worker, run, modelQueue, showModels, entries } = fixture(t);
+  const report = { format: 'darknet-model-v1', version: 7, modelId: 'X' };
+  modelQueue.push({ ...report, version: -1 }, { ...report, modelId: null }, report, 'unrelated');
+  home.set(models, '{damaged');
+  await run(worker('A', new Map([['notes.txt', 'saved']])));
+  await run(manager);
+  assert.equal(home.get(models), '{damaged');
+  assert.equal(modelQueue.length, 4);
+  assert.equal(entries()[0].name, 'notes.txt');
+  home.delete(models);
+  await run(manager);
+  assert.deepEqual(modelQueue, ['unrelated']);
+  assert.match(await showModels(), /v7\s+1\s+X/);
+});
+
+test('home retries a failed model save without inflating the tally or blocking file collection', async (t) => {
+  const { manager, worker, run, modelQueue, showModels, entries } = fixture(t);
+  const write = manager.write;
+  manager.write = (name, value) => {
+    if (path(name) === models) throw new Error('save failed');
+    write(name, value);
+  };
+  const report = { format: 'darknet-model-v1', version: 7, modelId: 'X' };
+  modelQueue.push(report);
+  await run(worker('B', new Map([['log.txt', 'saved']])));
+  await run(manager, 2, () => {
+    manager.write = write;
+  });
+  assert.equal(entries()[0].host, 'B');
+  assert.match(await showModels(), /v7\s+1\s+X/);
+});
 
 test('home exits before probing when only a similarly named file exists', async (t) => {
   const { home, manager } = fixture(t);
@@ -117,7 +267,7 @@ test('home stays active after launching darkweb and a second manager exits witho
     field,
     'darkweb',
     { threads: 1, preventDuplicates: true },
-    6,
+    7,
   ]);
 });
 
@@ -158,10 +308,10 @@ test('home collects reports while darkweb lacks space for a new worker', async (
   assert.equal(manager.tprint.mock.calls.filter((call) => /RAM/.test(call.arguments[0])).length, 1);
 });
 
-test('a version 6 field worker replaces version 4 and sends its first report to home', async (t) => {
+test('a version 7 field worker replaces version 6 and sends its first report to home', async (t) => {
   const { manager, worker, processes, run, entries } = fixture(t);
   processes.darkweb = [
-    { filename: script, args: [4], pid: 7 },
+    { filename: field, args: [6], pid: 7 },
     { filename: 'other.js', args: [], pid: 8 },
   ];
   await run(manager);
@@ -184,7 +334,7 @@ test('a version 6 field worker replaces version 4 and sends its first report to 
 test('field detects a legacy worker that returns after the upgrade', async (t) => {
   const { worker, processes, run } = fixture(t);
   const remote = worker('darkweb', new Map());
-  processes.darkweb = [{ filename: field, args: [6], pid: remote.pid }];
+  processes.darkweb = [{ filename: field, args: [7], pid: remote.pid }];
   let scans = 0;
   await run(remote, 2, () => {
     if (++scans === 1) processes.darkweb.push({ filename: script, args: [4], pid: 7 });

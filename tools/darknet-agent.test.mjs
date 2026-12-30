@@ -78,6 +78,7 @@ function fixture(t, entries) {
     getServerMaxRam: () => 16,
     getServerUsedRam: () => 0,
     hasRootAccess: () => true,
+    port: { tryWrite: t.mock.fn(() => true) },
     ps: () => [],
     dnet: {
       probe: () => ['neighbor'],
@@ -194,12 +195,12 @@ test('prints and toasts each cache reward once and leaves ordinary files untouch
   assert.equal(ns.scp.mock.callCount(), 2);
   for (const call of ns.scp.mock.calls) assert.deepEqual(call.arguments.slice(0, 2), [script, 'neighbor']);
   for (const call of ns.exec.mock.calls) {
-    assert.deepEqual(call.arguments, [script, 'neighbor', { threads: 1, preventDuplicates: true }, 6]);
+    assert.deepEqual(call.arguments, [script, 'neighbor', { threads: 1, preventDuplicates: true }, 7]);
   }
 });
 
 test('field respects manual, current and newer workers locally and on its neighbors', async (t) => {
-  for (const args of [[], [6], [7]]) {
+  for (const args of [[], [7], [8]]) {
     const { ns, run } = fixture(t, []);
     const existing = { filename: script, pid: 7, args };
     ns.ps = () => [existing];
@@ -267,6 +268,7 @@ test('field notices a browser unlock once and waits for its own session before d
   });
   assert.equal(ns.tprint.mock.callCount(), 1);
   assert.match(ns.tprint.mock.calls[0].arguments[0], /neighbor.*unlocked.*darknet-field\.js/i);
+  assert.equal(ns.port.tryWrite.mock.callCount(), 1);
   assert.equal(ns.scp.mock.callCount(), 1);
   assert.equal(ns.exec.mock.callCount(), 1);
 });
@@ -332,7 +334,7 @@ test('field skips a second deployment when another worker starts during authenti
     hasSession: false,
   });
   ns.dnet.authenticate = t.mock.fn(async () => {
-    workers.push({ filename: script, args: [6], pid: 8 });
+    workers.push({ filename: script, args: [7], pid: 8 });
     return { success: true };
   });
   await run();

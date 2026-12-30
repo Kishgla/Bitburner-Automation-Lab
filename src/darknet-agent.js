@@ -3,8 +3,12 @@ const INVENTORY_PORT = 4850;
 const INVENTORY_FILE = '/darknet/inventory.json';
 const INVENTORY_FORMAT = 'darknet-inventory-v1';
 const ARCHIVE = 'darknet/files/';
+const MODEL_PORT = 4851;
+const MODEL_FORMAT = 'darknet-model-v1';
+const MODEL_FILE = '/darknet/models.json';
+const OLD_REPORT_LIFETIME = 10 * 60_000;
 // Keep the launch version in sync across both standalone scripts.
-const FIELD_VERSION = 6;
+const FIELD_VERSION = 7;
 const FIELD_SCRIPT = 'darknet-field.js';
 const MANAGER_SCRIPT = 'darknet-agent.js';
 
@@ -12,6 +16,9 @@ const MANAGER_SCRIPT = 'darknet-agent.js';
 /** @typedef {{host: string, name: string, status: string, length?: number, receipt?: CacheReceipt}} Discovery */
 /** @typedef {Discovery & {format: string, text?: string}} Report */
 /** @typedef {Discovery & {path: string | null, firstSeen: number}} InventoryEntry */
+/** @typedef {{modelId: string, count: number}} ModelCount */
+/** @typedef {{version: number, modelId: string, receivedAt: number}} OldReport */
+/** @typedef {{format: string, version: number, current: ModelCount[], older: OldReport[]}} ModelTally */
 
 /**
  * Search the whole name family before filling a gap. A later suffix may already
@@ -31,7 +38,7 @@ function archiveText(ns, paths, name, text) {
   const extension = filename.slice(dot);
   const occupied = new Set();
   for (const path of paths) {
-    if (path === INVENTORY_FILE.slice(1)) continue;
+    if (path === INVENTORY_FILE.slice(1) || path === MODEL_FILE.slice(1)) continue;
     const candidate = path.startsWith(ARCHIVE) ? path.slice(ARCHIVE.length) : path;
     const numbered =
       candidate.startsWith(stem) &&
@@ -124,6 +131,106 @@ function collectReports(ns) {
   }
 }
 
+/** @param {string} name */
+function validModel(name) {
+  return typeof name === 'string' && name.trim().length > 0 && !/[\r\n\t]/.test(name);
+}
+
+/** @param {NS} ns @returns {ModelTally} */
+function loadModels(ns) {
+  if (!ns.ls('home').some((name) => name.replace(/^\//, '') === MODEL_FILE.slice(1))) {
+    return { format: MODEL_FORMAT, version: FIELD_VERSION, current: [], older: [] };
+  }
+  /** @type {ModelTally} */
+  const data = JSON.parse(ns.read(MODEL_FILE));
+  if (
+    data?.format !== MODEL_FORMAT ||
+    !Number.isSafeInteger(data.version) ||
+    data.version < 1 ||
+    data.version > FIELD_VERSION ||
+    !Array.isArray(data.current) ||
+    !data.current.every((row) => validModel(row?.modelId) && Number.isSafeInteger(row.count) && row.count > 0) ||
+    !Array.isArray(data.older) ||
+    !data.older.every(
+      (row) =>
+        validModel(row?.modelId) &&
+        Number.isSafeInteger(row.version) &&
+        row.version > 0 &&
+        row.version < data.version &&
+        Number.isFinite(row.receivedAt),
+    )
+  ) {
+    throw new Error('Unrecognized model tally');
+  }
+  return data;
+}
+
+/** @param {ModelTally} data @param {number} now */
+function pruneModels(data, now) {
+  if (data.version !== FIELD_VERSION) {
+    data.version = FIELD_VERSION;
+    data.current = [];
+    data.older = [];
+    return true;
+  }
+  const before = data.older.length;
+  data.older = data.older.filter((report) => now - report.receivedAt < OLD_REPORT_LIFETIME);
+  return data.older.length !== before;
+}
+
+/** @param {NS} ns */
+function createModelCollector(ns) {
+  /** @type {ModelTally | undefined} */
+  let data;
+  let dirty = false;
+  return function collectModels() {
+    data ??= loadModels(ns);
+    const now = Date.now();
+    if (pruneModels(data, now)) dirty = true;
+    for (let i = 0; i < 32 && !ns.port.isEmpty(MODEL_PORT); i++) {
+      const message = ns.port.peek(MODEL_PORT);
+      if (message?.format !== MODEL_FORMAT) break;
+      const { version, modelId } = ns.port.read(MODEL_PORT);
+      if (!validModel(modelId) || !Number.isSafeInteger(version) || version < 1 || version > FIELD_VERSION) continue;
+      if (version === FIELD_VERSION) {
+        // These all reset together on upgrade, so only the count needs to survive.
+        const row = data.current.find((entry) => entry.modelId === modelId);
+        if (row) row.count++;
+        else data.current.push({ modelId, count: 1 });
+      } else {
+        data.older.push({ version, modelId, receivedAt: now });
+      }
+      dirty = true;
+    }
+    // Keep the batch in memory for the next tick if the write fails.
+    if (dirty) {
+      ns.write(MODEL_FILE, JSON.stringify(data), 'w');
+      dirty = false;
+    }
+    if (!ns.port.isEmpty(MODEL_PORT) && ns.port.peek(MODEL_PORT)?.format !== MODEL_FORMAT) {
+      throw new Error('Model port in use');
+    }
+  };
+}
+
+/** @param {NS} ns */
+function showModels(ns) {
+  const data = loadModels(ns);
+  pruneModels(data, Date.now());
+  const rows = data.current.map(({ modelId, count }) => ({ version: data.version, modelId, count }));
+  for (const { version, modelId } of data.older) {
+    const row = rows.find((entry) => entry.version === version && entry.modelId === modelId);
+    if (row) row.count++;
+    else rows.push({ version, modelId, count: 1 });
+  }
+  rows.sort((a, b) => a.version - b.version || b.count - a.count || a.modelId.localeCompare(b.modelId));
+  const lines = [`Unsupported models (current field v${FIELD_VERSION})`, 'Agent   Reports  Model'];
+  for (const { version, count, modelId } of rows) {
+    lines.push(`${('v' + version).padEnd(8)}${String(count).padStart(7)}  ${modelId}`);
+  }
+  ns.tprint(rows.length ? lines.join('\n') : 'No unsupported models reported.');
+}
+
 /** @param {NS} ns @param {string} host */
 function hasCurrentAgent(ns, host) {
   return ns.ps(host).some(({ filename, args }) => {
@@ -158,7 +265,8 @@ function startFieldWorker(ns) {
 }
 
 /**
- * Run darknet-agent.js on home to start the field worker and archive reports.
+ * Run darknet-agent.js on home to start the field worker and collect reports.
+ * Pass --models to print the saved priorities and exit without starting a manager.
  * @param {NS} ns
  */
 export async function main(ns) {
@@ -166,7 +274,17 @@ export async function main(ns) {
     ns.tprint('Run darknet-agent.js on home. Remote hosts use darknet-field.js.');
     return;
   }
-  const owner = ns.ps('home').find((proc) => proc.filename === MANAGER_SCRIPT && proc.pid !== ns.pid);
+  if (ns.args?.[0] === '--models') {
+    try {
+      showModels(ns);
+    } catch {
+      ns.tprint(`Cannot read model reports. Check ${MODEL_FILE}.`);
+    }
+    return;
+  }
+  const owner = ns
+    .ps('home')
+    .find((proc) => proc.filename === MANAGER_SCRIPT && proc.pid !== ns.pid && proc.args[0] !== '--models');
   if (owner) {
     ns.tprint(`Darknet inventory already running on home (PID ${owner.pid}).`);
     return;
@@ -186,9 +304,13 @@ export async function main(ns) {
       startFieldWorker(ns);
     }
   }
-  ns.tprint(`Darknet inventory listening on port ${INVENTORY_PORT}. Index: ${INVENTORY_FILE}`);
+  ns.tprint(
+    `Darknet inventory on port ${INVENTORY_PORT} saves to ${INVENTORY_FILE}. Use run darknet-agent.js --models for priorities.`,
+  );
   ns.disableLog('sleep');
   let blocked = false;
+  const collectModels = createModelCollector(ns);
+  let modelsBlocked = false;
   while (true) {
     try {
       collectReports(ns);
@@ -196,6 +318,13 @@ export async function main(ns) {
     } catch {
       if (!blocked) ns.print(`WARN: Inventory paused. Check port ${INVENTORY_PORT} and ${INVENTORY_FILE}. Will retry.`);
       blocked = true;
+    }
+    try {
+      collectModels();
+      modelsBlocked = false;
+    } catch {
+      if (!modelsBlocked) ns.print(`WARN: Model tally paused. Check port ${MODEL_PORT} and ${MODEL_FILE}. Will retry.`);
+      modelsBlocked = true;
     }
     await ns.sleep(1000);
   }

@@ -4,6 +4,28 @@ The game requires `DarkscapeNavigator.exe` on `home` to unlock the darknet API. 
 
 Sync both scripts to `home`. Use `run darknet-agent.js` on `home` or start it through `run automate.js`. The [home manager](../src/darknet-agent.js) starts [darknet-field.js](../src/darknet-field.js) on `darkweb` if needed and stays on home to collect reports. Each worker needs only the field script and passes its version to the next worker. A second home launch reports the manager's PID and exits.
 
+## Choosing the next solver
+
+On home, use `run darknet-agent.js --models` to print the saved list and exit. You can run it while the manager is active. It leaves the queues, saved data and workers alone.
+
+The list puts older worker versions first to highlight upgrade delays. Within each version, the highest counts come first. Read the current version's rows to choose which solver to work on next.
+
+| Agent | Reports | Model |
+| --- | ---: | --- |
+| v7 | 3 | Model X |
+| v8 | 24 | Model Y |
+| v8 | 15 | Model Z |
+
+In this example, home runs v8. Model Y leads the current list. The three X reports came from v7 workers after the upgrade. Each one disappears ten minutes after home received it. At zero, the row disappears. A quiet worker can still be running an old version.
+
+Each report counts one encounter with an online, locked neighbor for which the worker has no matching solver. A failed attempt by an existing solver adds nothing. The partial `FreshInstall_1.0` solver only covers some cases. Even a host with too little RAM to run a worker can contribute a report.
+
+A worker counts a continuously visible neighbor once. Two workers seeing the same host can each count it. A returning neighbor or a restarted worker can add another report. Treat this as a guide to how often workers encounter each model.
+
+Reserve port **4851** for model reports. Workers send the model ID and their own version, with no hostnames or clues. If the port is full, a worker retries on the next scan while the encounter continues. Version 7 is the first worker that sends these reports.
+
+Home checks the port and prunes expired reports once a second. It saves the current counts and individually timed older reports in `/darknet/models.json`. Restarting the same manager version keeps the tally. Starting the manager with an upgraded field version resets the list. New reports from older workers then count for ten minutes each. Viteburner leaves this file in the game.
+
 ## Manual unlocks
 
 Unlocking a server in the Dark Net browser gives you access. Bitburner [checks each script's own session](https://github.com/bitburner-official/bitburner-src/blob/v3.0.2/src/DarkNet/effects/offlineServerHandling.ts#L95-L121) before allowing it to copy or start a worker there. A neighboring agent with a session can deploy automatically. The existing ZeroLogon check also remains available after an agent restarts.
@@ -14,7 +36,7 @@ If an unlocked neighbor has enough RAM but the observing agent lacks a session, 
 
 Use `mem darknet-agent.js` and `mem darknet-field.js` on home to check the installed scripts. The manager checks space on `darkweb` at startup. Field workers check each neighbor against their own one-thread RAM cost. Used RAM already includes the server owner's blocked RAM. An exact fit is enough. If space is short, the worker skips copying and launching there and checks again on the next five-second scan.
 
-After syncing both scripts, stop the old manager on home and run `run darknet-agent.js` again. The version 6 worker replaces older versioned workers only after the new process starts. For a manual worker started without arguments, restart it yourself to load an update. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
+After syncing both scripts, stop the old manager on home and run `run darknet-agent.js` again. The version 7 worker replaces older versioned workers only after the new process starts. For a manual worker started without arguments, restart it yourself to load an update. Keep the local maps and home inventory in place so saved receipts survive the upgrade.
 
 If a remote host lacks RAM for both versions, stop just the old worker on that host to free space. For `darkweb`, restart the home manager to retry the launch. Other reachable hosts get another chance on the next five-second neighbor scan. If the field script is missing, sync it to home and restart the manager. Home can still collect reports from existing workers when startup fails.
 

@@ -18,7 +18,7 @@ export default {
     watch: [{ pattern: 'src/**/*.{js,ts}', transform: true }, { pattern: 'src/**/*.{script,txt}' }],
     download: {
       location: (file) =>
-        /^\/?(stock-influence\/|darknet\/(files\/|inventory\.json$))/.test(file) ? null : `src/${file}`,
+        /^\/?(stock-influence\/|darknet\/(files\/|(inventory|models)\.json$))/.test(file) ? null : `src/${file}`,
     },
     sourcemap: 'inline',
   },

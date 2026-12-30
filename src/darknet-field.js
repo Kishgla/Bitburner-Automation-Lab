@@ -8,8 +8,10 @@ const MAP_FILE = '/darknet-map.txt';
 const MAX_FILE_LENGTH = 65_536;
 const INVENTORY_PORT = 4850;
 const INVENTORY_FORMAT = 'darknet-inventory-v1';
+const MODEL_PORT = 4851;
+const MODEL_FORMAT = 'darknet-model-v1';
 // Keep the launch version in sync across both standalone scripts.
-const FIELD_VERSION = 6;
+const FIELD_VERSION = 7;
 const FIELD_SCRIPT = 'darknet-field.js';
 const MANAGER_SCRIPT = 'darknet-agent.js';
 
@@ -201,7 +203,7 @@ function createMapUpdater(ns, hostname) {
 
     // ns.ls returns root-relative names. Never catalog our own output.
     const map = names.delete(MAP_FILE.slice(1)) ? readMap(ns) : {};
-    const manager = ns.ps('home').find((proc) => proc.filename === MANAGER_SCRIPT);
+    const manager = ns.ps('home').find((proc) => proc.filename === MANAGER_SCRIPT && proc.args[0] !== '--models');
     if (owner !== (manager?.pid ?? 0)) {
       owner = manager?.pid ?? 0;
       sent.clear();
@@ -268,36 +270,31 @@ function createMapUpdater(ns, hostname) {
   };
 }
 
-/**
- * Solves the authentication challenge for a given server.
- * @param {import("@ns").NS} ns - The Netscript environment.
- * @param {string} server - The hostname of the server to solve.
- * @returns {Promise<boolean | undefined>} - True if the solver confirmed success.
+/** Select an existing solver without attempting it during the reporting check.
+ * @param {ReturnType<NS['dnet']['getServerDetails']>} details
  */
-async function serverSolver(ns, server) {
-  // read the modelId and hint to identify a guessing strategy for the password
-  const details = ns.dnet.getServerDetails(server);
+function solverFor(details) {
   switch (details.modelId) {
-    case 'ZeroLogon': {
-      const result = await ns.dnet.authenticate(server, '');
-      if (result.success === false) {
-        const log = await ns.dnet.heartbleed(server, { peek: true });
-        ns.print(`${YELLOW}Heartbleed log for ${server}: ${log.logs.join('\n')}${RESET}`);
-      }
-      return result.success;
-    }
+    case 'ZeroLogon':
+      return solveZeroLogon;
     case 'FreshInstall_1.0':
-      // handle known FreshInstall_1.0 authentication cases
-      if (details.passwordFormat === 'alphabetic') {
-        if (details.passwordLength === 8) {
-          await ns.dnet.authenticate(server, 'password');
-        }
-      }
-      break;
-    default:
-      ns.print(`${RED}Unknown model: ${details.modelId}${RESET}`);
-      return false;
+      if (details.passwordFormat === 'alphabetic' && details.passwordLength === 8) return solveFreshInstall;
   }
+}
+
+/** @param {NS} ns @param {string} server */
+async function solveZeroLogon(ns, server) {
+  const result = await ns.dnet.authenticate(server, '');
+  if (result.success === false) {
+    const log = await ns.dnet.heartbleed(server, { peek: true });
+    ns.print(`${YELLOW}Heartbleed log for ${server}: ${log.logs.join('\n')}${RESET}`);
+  }
+  return result.success;
+}
+
+/** @param {NS} ns @param {string} server */
+async function solveFreshInstall(ns, server) {
+  await ns.dnet.authenticate(server, 'password');
 }
 
 /**
@@ -372,6 +369,8 @@ export async function main(ns) {
   const updateMap = createMapUpdater(ns, hostname);
   /** @type {Set<string>} */
   const awaitingSession = new Set();
+  /** @type {Map<string, string>} Neighbors reported during this encounter. */
+  const reported = new Map();
   while (true) {
     // A v4 neighbor only knows the old filename and can relaunch it after this host upgrades.
     const others = ns.ps(hostname).filter((proc) => proc.pid !== ns.pid && isWorker(proc));
@@ -387,22 +386,43 @@ export async function main(ns) {
     for (const host of awaitingSession) {
       if (!neighbors.includes(host)) awaitingSession.delete(host);
     }
+    for (const host of reported.keys()) {
+      if (!neighbors.includes(host)) reported.delete(host);
+    }
 
     // connect to new nodes
     for (const neighbor of neighbors) {
       if (neighbor === 'home') continue;
       const details = ns.dnet.getServerDetails(neighbor);
-      if (!details.isConnectedToCurrentServer || !details.isOnline || !canDeploy(ns, neighbor, ramUsage)) {
+      if (!details.isConnectedToCurrentServer || !details.isOnline) {
+        reported.delete(neighbor);
+        awaitingSession.delete(neighbor);
+        continue;
+      }
+
+      // The model is useful to home even if this host cannot fit another worker.
+      const unlocked = details.hasSession || ns.hasRootAccess(neighbor);
+      const solve = solverFor(details);
+      if (!unlocked && !solve) {
+        awaitingSession.delete(neighbor);
+        const { modelId } = details;
+        if (modelId && reported.get(neighbor) !== modelId) {
+          const report = { format: MODEL_FORMAT, version: FIELD_VERSION, modelId };
+          if (ns.port.tryWrite(MODEL_PORT, report)) reported.set(neighbor, modelId);
+        }
+        continue;
+      }
+      reported.delete(neighbor);
+      if (!canDeploy(ns, neighbor, ramUsage)) {
         awaitingSession.delete(neighbor);
         continue;
       }
 
       if (!details.hasSession) {
         // A browser unlock gives the player access, but the session belongs to a single PID.
-        const unlocked = ns.hasRootAccess(neighbor);
         if (unlocked && awaitingSession.has(neighbor)) continue;
         // Keep the existing ZeroLogon path available after a worker restart.
-        const solved = (!unlocked || details.modelId === 'ZeroLogon') && (await serverSolver(ns, neighbor));
+        const solved = (!unlocked || details.modelId === 'ZeroLogon') && (await solve?.(ns, neighbor));
         if (!solved) {
           if (unlocked) {
             awaitingSession.add(neighbor);
